@@ -1427,14 +1427,18 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const morning = useApi<{ ok: boolean; yesterdayDate: string; adsLatestDay: string | null; yesterday: { orders: number; sales: number; adSpend: number; adOrders: number }; last7: { orders: number; sales: number; adSpend: number; adOrders: number }; cancel: { ratePercent: number; level: "OK" | "WATCH" | "AT_RISK"; cancelled: number; orders: number } }>(() => getJson(`/api/money/morning?sellerId=${SELLER_ID}&brand=${brand}`), [brand]);
   const strategy = useApi<StrategyResponse>(() => getJson(`/api/strategy/weekly?sellerId=${SELLER_ID}`));
   const brandHealthToday = useApi<BrandHealthResponse>(() => getJson(`/api/brand-health/summary?sellerId=${SELLER_ID}`));
-  const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR");
-  const strategyCounts = strategy.data?.data?.counts ?? {};
-  const strategyProducts = strategy.data?.data?.products ?? [];
+  const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR" && (brand === "BOTH" || (brand === "ZIRO_KART") === /ziro/i.test(b.brandName ?? "")));
+  const inBrand = (p: { sku?: string | null; name?: string | null; productName?: string | null }) =>
+    brand === "BOTH" || (brand === "ZIRO_KART") === isZiroKartProduct({ sku: p.sku, name: p.name ?? p.productName });
+  const strategyProducts = (strategy.data?.data?.products ?? []).filter(inBrand);
+  const strategyCounts: Record<string, number> = brand === "BOTH"
+    ? (strategy.data?.data?.counts ?? {})
+    : strategyProducts.reduce<Record<string, number>>((acc, p) => { acc[p.verdict] = (acc[p.verdict] ?? 0) + 1; return acc; }, {});
   const losingMoneyCount = readNumber(strategyCounts.LOSING_MONEY);
   const needsFixCount = readNumber(strategyCounts.FIX_LISTING) + readNumber(strategyCounts.INVESTIGATE);
   const pushCount = readNumber(strategyCounts.PUSH);
   const data = todayCommandSummaryOf(today.data);
-  const products = mergeFounderProducts(passports.data, economics.data, costQueue.data);
+  const products = mergeFounderProducts(passports.data, economics.data, costQueue.data).filter(inBrand);
   const productCount = products.length;
   const activeListings = products.filter((product) => normalizeState(product.status).includes("ACTIVE")).length;
   const missingCostCount = products.filter(productNeedsCost).length || todayCommandNumber(data, ["missingCostCount", "missingCosts", "missingCostData"]);
@@ -1579,7 +1583,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
       </section>
 
       <section className="founder-section">
-        <ReturnRateCard />
+        <ReturnRateCard brand={brand} />
       </section>
 
       <section className="founder-section">
@@ -5191,11 +5195,11 @@ type MeasuredReturnRatesResponse = {
   products: MeasuredReturnRateRow[];
 };
 
-function ReturnRateCard() {
+function ReturnRateCard({ brand = "BOTH" }: { brand?: "BOTH" | "LEAFY_DEW" | "ZIRO_KART" }) {
   const returns = useApi<MeasuredReturnRatesResponse>(() => getJson(`/api/product-economics/measured-return-rates?sellerId=${SELLER_ID}`));
   const data = returns.data;
   // Only products that actually had returns, worst first; products with no returns are not interesting here.
-  const rows = (data?.products ?? []).filter((row) => row.unitsReturned > 0);
+  const rows = (data?.products ?? []).filter((row) => row.unitsReturned > 0).filter((row) => brand === "BOTH" || (brand === "ZIRO_KART") === isZiroKartProduct({ sku: (row as { sku?: string | null }).sku, name: (row as { productName?: string | null }).productName }));
   const [undoStep, setUndoStep] = useState<"idle" | "confirm" | "working">("idle");
   const [undoMessage, setUndoMessage] = useState("");
 
