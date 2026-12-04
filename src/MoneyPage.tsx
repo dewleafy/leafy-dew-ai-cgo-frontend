@@ -1,0 +1,234 @@
+import { useEffect, useState } from "react";
+import "./money.css";
+import { getJson } from "./api";
+
+/*
+  Money tab (slice 2, read only).
+  Real profit from Amazon's settlement lines and the product + packaging cost the owner entered.
+  Nothing here changes anything on Amazon.
+*/
+
+type Brand = "BOTH" | "LEAFY_DEW" | "ZIRO_KART";
+
+type ProductRow = {
+  sku: string;
+  productName: string | null;
+  brand: string;
+  orders: number;
+  unitsSold: number;
+  unitsReturned: number;
+  revenue: number;
+  amazonFees: number;
+  productAndPackagingCost: number | null;
+  profitBeforeAds: number | null;
+  profitPerUnit: number | null;
+  marginPercent: number | null;
+  status: "PROFIT" | "LOSS" | "NEEDS_COST_DATA";
+};
+
+type Split = {
+  productCost: number;
+  packagingCost: number;
+  amazonFees: number;
+  shipping: number;
+  returnsAndOther: number;
+  profitBeforeAds: number;
+  adSpend: number;
+  profitAfterAds: number;
+};
+
+type MoneyResponse = {
+  ok: boolean;
+  window: { startDate: string; endDate: string };
+  availableData: { earliest: string | null; latest: string | null; isStale: boolean };
+  brand: Brand;
+  totals: {
+    orders: number;
+    unitsSold: number;
+    unitsReturned: number;
+    revenue: number;
+    amazonFees: number;
+    productAndPackagingCost: number;
+    profitBeforeAds: number;
+    adSpend: number;
+    profitAfterAds: number;
+    cashMovement: number;
+    productsNeedingCost: number;
+    revenueWithoutCost: number;
+  };
+  perRs100: Split | null;
+  products: ProductRow[];
+  caveats: string[];
+};
+
+const BRANDS: Array<{ id: Brand; label: string }> = [
+  { id: "BOTH", label: "Both" },
+  { id: "LEAFY_DEW", label: "Leafy Dew" },
+  { id: "ZIRO_KART", label: "Ziro Kart" }
+];
+
+const rupee = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const rupee2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+
+function fmt(value: number | null | undefined, digits: 0 | 2 = 0): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  return (digits === 2 ? rupee2 : rupee).format(value);
+}
+
+function niceDate(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(`${iso}T00:00:00Z`);
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+function tone(value: number): string {
+  return value < 0 ? "mn-neg" : "mn-pos";
+}
+
+export function MoneyPage() {
+  const [brand, setBrand] = useState<Brand>("BOTH");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [data, setData] = useState<MoneyResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    const params = new URLSearchParams({ sellerId: "default", brand });
+    if (start && end) {
+      params.set("startDate", start);
+      params.set("endDate", end);
+    }
+    getJson<MoneyResponse>(`/api/money/summary?${params.toString()}`)
+      .then((result) => { if (!cancelled) setData(result); })
+      .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load Money."); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [brand, start, end]);
+
+  const t = data?.totals;
+  const split = data?.perRs100;
+
+  const segments = split
+    ? [
+        { key: "product", label: "Product cost", value: split.productCost, cls: "mn-s1" },
+        { key: "pack", label: "Packaging", value: split.packagingCost, cls: "mn-s2" },
+        { key: "fees", label: "Amazon fees", value: split.amazonFees, cls: "mn-s3" },
+        { key: "ship", label: "Shipping", value: split.shipping, cls: "mn-s4" },
+        { key: "other", label: "Returns & other", value: split.returnsAndOther, cls: "mn-s5" },
+        { key: "ads", label: "Ads", value: split.adSpend, cls: "mn-s6" },
+        { key: "profit", label: "Profit left", value: Math.max(split.profitAfterAds, 0), cls: "mn-s7" }
+      ].filter((s) => s.value > 0.05)
+    : [];
+  const segTotal = segments.reduce((a, s) => a + s.value, 0) || 1;
+
+  return (
+    <div className="mn">
+      {data?.availableData.isStale ? (
+        <div className="mn-banner mn-banner-warn">
+          <strong>Showing your latest Amazon settlement data.</strong> The newest line is from {niceDate(data.availableData.latest)}. Newer settlements have not reached the app yet, so nothing after that date is included.
+        </div>
+      ) : (
+        <div className="mn-banner">
+          <strong>Real money, from Amazon's own settlement.</strong> Profit uses the product and packaging cost you entered. Read only: nothing here changes anything on Amazon.
+        </div>
+      )}
+
+      <div className="mn-bar">
+        <div className="mn-seg" role="group" aria-label="Brand">
+          {BRANDS.map((b) => (
+            <button key={b.id} type="button" className={brand === b.id ? "on" : ""} onClick={() => setBrand(b.id)}>{b.label}</button>
+          ))}
+        </div>
+        <div className="mn-dates">
+          <label>From <input type="date" value={start || data?.window.startDate || ""} onChange={(e) => { setStart(e.target.value); if (!end && data) setEnd(data.window.endDate); }} /></label>
+          <label>To <input type="date" value={end || data?.window.endDate || ""} onChange={(e) => { setEnd(e.target.value); if (!start && data) setStart(data.window.startDate); }} /></label>
+          {start || end ? <button type="button" className="mn-link" onClick={() => { setStart(""); setEnd(""); }}>Latest 30 days of data</button> : null}
+        </div>
+        {data ? <span className="mn-range">{niceDate(data.window.startDate)} to {niceDate(data.window.endDate)} · {t?.orders ?? 0} orders · {t?.unitsSold ?? 0} units</span> : null}
+      </div>
+
+      {error ? <div className="mn-banner mn-banner-err">{error}</div> : null}
+      {loading && !data ? <div className="mn-card mn-empty">Loading…</div> : null}
+
+      {data && t ? (
+        <>
+          <div className="mn-kpis">
+            <div className="mn-kpi"><span>Sales</span><strong>{fmt(t.revenue)}</strong><em>after discounts and refunds, before GST</em></div>
+            <div className="mn-kpi"><span>Amazon fees</span><strong>{fmt(t.amazonFees)}</strong><em>closing, shipping, refunds, GST on fees</em></div>
+            <div className="mn-kpi"><span>Product + packaging</span><strong>{fmt(t.productAndPackagingCost)}</strong><em>from the costs you entered</em></div>
+            <div className="mn-kpi"><span>Profit before ads</span><strong className={tone(t.profitBeforeAds)}>{fmt(t.profitBeforeAds)}</strong><em>{t.revenue > 0 ? `${((t.profitBeforeAds / t.revenue) * 100).toFixed(1)}% of sales` : "no sales in this window"}</em></div>
+            <div className="mn-kpi"><span>Ad spend</span><strong>{brand === "BOTH" ? fmt(t.adSpend) : "—"}</strong><em>{brand === "BOTH" ? "whole account, from the settlement" : "ads are not split by brand yet"}</em></div>
+            <div className="mn-kpi mn-kpi-main"><span>Profit after ads</span><strong className={tone(t.profitAfterAds)}>{fmt(t.profitAfterAds)}</strong><em>{brand === "BOTH" ? "what is really left" : "switch to Both to include ads"}</em></div>
+          </div>
+
+          {t.productsNeedingCost > 0 ? (
+            <div className="mn-banner mn-banner-warn">
+              <strong>{t.productsNeedingCost} product{t.productsNeedingCost === 1 ? " has" : "s have"} no product cost yet</strong> ({fmt(t.revenueWithoutCost)} of sales). Their profit is not guessed, so it is left out of the profit numbers below.
+            </div>
+          ) : null}
+
+          <div className="mn-card">
+            <h3>Where each Rs 100 of sales went</h3>
+            {split ? (
+              <>
+                <div className="mn-bar100" role="img" aria-label="Split of each Rs 100 of sales">
+                  {segments.map((s) => (
+                    <span key={s.key} className={s.cls} style={{ width: `${(s.value / segTotal) * 100}%` }} title={`${s.label}: Rs ${s.value.toFixed(1)}`} />
+                  ))}
+                </div>
+                <ul className="mn-legend">
+                  {segments.map((s) => (
+                    <li key={s.key}><i className={s.cls} />{s.label}<b>Rs {s.value.toFixed(1)}</b></li>
+                  ))}
+                </ul>
+                {split.profitAfterAds < 0 ? <p className="mn-neg mn-note">After ads this window loses about Rs {Math.abs(split.profitAfterAds).toFixed(1)} on every Rs 100 of sales.</p> : null}
+              </>
+            ) : (
+              <p className="mn-note">This appears once every product that sold has a product cost.</p>
+            )}
+          </div>
+
+          <div className="mn-card">
+            <h3>Each product</h3>
+            <div className="mn-scroll">
+              <table className="mn-table">
+                <thead>
+                  <tr><th>Product</th><th>Orders</th><th>Units</th><th>Sales</th><th>Amazon fees</th><th>Cost</th><th>Profit</th><th>Per unit</th></tr>
+                </thead>
+                <tbody>
+                  {data.products.length === 0 ? <tr><td colSpan={8} className="mn-empty">No orders in this window.</td></tr> : null}
+                  {data.products.map((p) => (
+                    <tr key={p.sku}>
+                      <td>
+                        <div className="mn-name">{p.productName ?? p.sku}</div>
+                        <div className="mn-sub">{p.brand} · {p.sku}{p.unitsReturned > 0 ? ` · ${p.unitsReturned} returned` : ""}</div>
+                      </td>
+                      <td>{p.orders}</td>
+                      <td>{p.unitsSold}</td>
+                      <td>{fmt(p.revenue)}</td>
+                      <td>{fmt(p.amazonFees)}</td>
+                      <td>{p.productAndPackagingCost === null ? <span className="mn-pill mn-pill-amber">Needs cost</span> : fmt(p.productAndPackagingCost)}</td>
+                      <td className={p.profitBeforeAds === null ? "" : tone(p.profitBeforeAds)}>{p.profitBeforeAds === null ? "—" : fmt(p.profitBeforeAds)}</td>
+                      <td className={p.profitPerUnit === null ? "" : tone(p.profitPerUnit)}>{p.profitPerUnit === null ? "—" : fmt(p.profitPerUnit, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mn-note">Profit here is before ads. Ads are shown once for the whole account because Amazon's settlement does not split them by product.</p>
+          </div>
+
+          <details className="mn-card mn-details">
+            <summary>How these numbers are worked out</summary>
+            <ul>{data.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
+            <p className="mn-note">Cash that really moved in Amazon's account in this window (includes GST collected, TCS and ad invoices): {fmt(t.cashMovement)}.</p>
+          </details>
+        </>
+      ) : null}
+    </div>
+  );
+}
