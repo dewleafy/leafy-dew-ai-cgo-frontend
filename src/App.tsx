@@ -1407,6 +1407,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const salesSummary = useApi<AmazonSpSalesSummary>(() => getJson(`/api/amazon-sp/sales-summary?sellerId=${SELLER_ID}&days=7`));
   const alerts = useApi<AlertSummary>(() => alertCenterApi.summary(SELLER_ID));
   const moneyToday = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=BOTH`));
+  const cancelRate = useApi<{ ok: boolean; orders: number; cancelled: number; ratePercent: number; level: "OK" | "WATCH" | "AT_RISK"; targetPercent: number; days: number }>(() => getJson(`/api/money/cancel-rate?sellerId=${SELLER_ID}`));
   const strategy = useApi<StrategyResponse>(() => getJson(`/api/strategy/weekly?sellerId=${SELLER_ID}`));
   const brandHealthToday = useApi<BrandHealthResponse>(() => getJson(`/api/brand-health/summary?sellerId=${SELLER_ID}`));
   const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR");
@@ -1460,6 +1461,12 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
           <button type="button" className="secondary" onClick={() => navigate("Daily AI-CGO")}>Run Daily AI</button>
         </div>
       </div>
+
+      {cancelRate.data && cancelRate.data.level !== "OK" ? (
+        <div role="alert" style={{ margin: "0 0 12px", padding: "12px 16px", borderRadius: 10, border: "1px solid", borderColor: cancelRate.data.level === "AT_RISK" ? "#c0392b" : "#d4a017", background: cancelRate.data.level === "AT_RISK" ? "#fdecea" : "#fff8e1", color: "#3b2a1a" }}>
+          <strong>Cancel rate {cancelRate.data.ratePercent}%</strong> ({cancelRate.data.cancelled} of {cancelRate.data.orders} orders in {cancelRate.data.days} days). Amazon wants under {cancelRate.data.targetPercent}%. {cancelRate.data.level === "AT_RISK" ? "Your seller-fulfilled offers can be switched off if this stays high." : "Getting close to the limit."}
+        </div>
+      ) : null}
 
       <section className="quick-status-strip g8-kpis">
         <FounderMetric label="Products" value={today.loading || passports.loading ? "..." : productCount || "-"} icon="box" trend={productCount ? `${activeListings || 0} active listings` : "No product data available"} />
