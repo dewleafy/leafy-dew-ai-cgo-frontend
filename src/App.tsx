@@ -1,6 +1,7 @@
 import { ErrorBoundary } from "./ErrorBoundary";
 import { SocialMediaPage } from "./SocialMediaPage";
 import { MoneyPage, type MoneyResponse } from "./MoneyPage";
+import { useBrand, BRANDS, brandLabel } from "./brand";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, CSSProperties, FormEvent, ReactNode, RefObject } from "react";
 import "./App.css";
@@ -1239,6 +1240,18 @@ function TopNav({ activePage, onNavigate }: { activePage: AppPage; onNavigate: F
   );
 }
 
+function BrandSwitch() {
+  const [brand, setBrand] = useBrand();
+  return (
+    <label className="brand-switch" title="Choose which brand the screens show">
+      <span className="brand-switch-label">Brand</span>
+      <select value={brand} onChange={(e) => setBrand(e.target.value as typeof brand)} aria-label="Brand">
+        {BRANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function AppShell({
   activePage,
   logoFailed,
@@ -1268,6 +1281,7 @@ function AppShell({
           </Button>
           <TopNav activePage={activePage} onNavigate={onNavigate} />
           <div className="g8-topbar-right">
+            <BrandSwitch />
             <span className="g8-sync"><i />AMAZON IN · SYNCED</span>
             <span className="safe-mode-pill" title="Nothing changes on Amazon without your approval and safety checks."><FounderIcon name="shield" />Safe Mode ON</span>
             <Button className="ai-status-pill" onClick={() => onNavigate("Safety Control")} title="Open advanced safety status">AI Status</Button>
@@ -1398,6 +1412,7 @@ function App() {
 }
 
 function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
+  const [brand] = useBrand();
   const today = useApi<TodayCommandSummary>(() => getJson(`/api/today-command/summary?sellerId=${SELLER_ID}`));
   const approvals = useApi<{ summary: ActionLedgerSummary; rows: ActionLedgerRow[] }>(() => fetchActionLedgerData());
   const passports = useApi<ApiRows<ProductPassport>>(() => getJson(`/api/product-passports?sellerId=${SELLER_ID}`));
@@ -1406,10 +1421,10 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const adsSummary = useApi<AmazonAdsDashboardSummary>(() => getJson(`/api/amazon-ads/dashboard-summary?sellerId=${SELLER_ID}&days=7`));
   const salesSummary = useApi<AmazonSpSalesSummary>(() => getJson(`/api/amazon-sp/sales-summary?sellerId=${SELLER_ID}&days=7`));
   const alerts = useApi<AlertSummary>(() => alertCenterApi.summary(SELLER_ID));
-  const moneyToday = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=BOTH`));
-  const moneyActions = useApi<{ ok: boolean; actions: Array<{ id: string; level: "HIGH" | "MEDIUM" | "LOW"; title: string; detail: string; where: "Money" | "Products" }> }>(() => getJson(`/api/money/actions?sellerId=${SELLER_ID}`));
+  const moneyToday = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=${brand}`), [brand]);
+  const moneyActions = useApi<{ ok: boolean; actions: Array<{ id: string; level: "HIGH" | "MEDIUM" | "LOW"; title: string; detail: string; where: "Money" | "Products" }> }>(() => getJson(`/api/money/actions?sellerId=${SELLER_ID}&brand=${brand}`), [brand]);
   const weekly = useApi<{ ok: boolean; thisWeek: { from: string; to: string }; lastWeek: { from: string; to: string }; note: string; rows: Array<{ key: string; label: string; thisWeek: number | null; lastWeek: number | null; unit: "count" | "rupees"; verdict: "BETTER" | "WORSE" | "SAME" | "UNKNOWN" }> }>(() => getJson(`/api/money/weekly?sellerId=${SELLER_ID}`));
-  const morning = useApi<{ ok: boolean; yesterdayDate: string; adsLatestDay: string | null; yesterday: { orders: number; sales: number; adSpend: number; adOrders: number }; last7: { orders: number; sales: number; adSpend: number; adOrders: number }; cancel: { ratePercent: number; level: "OK" | "WATCH" | "AT_RISK"; cancelled: number; orders: number } }>(() => getJson(`/api/money/morning?sellerId=${SELLER_ID}`));
+  const morning = useApi<{ ok: boolean; yesterdayDate: string; adsLatestDay: string | null; yesterday: { orders: number; sales: number; adSpend: number; adOrders: number }; last7: { orders: number; sales: number; adSpend: number; adOrders: number }; cancel: { ratePercent: number; level: "OK" | "WATCH" | "AT_RISK"; cancelled: number; orders: number } }>(() => getJson(`/api/money/morning?sellerId=${SELLER_ID}&brand=${brand}`), [brand]);
   const strategy = useApi<StrategyResponse>(() => getJson(`/api/strategy/weekly?sellerId=${SELLER_ID}`));
   const brandHealthToday = useApi<BrandHealthResponse>(() => getJson(`/api/brand-health/summary?sellerId=${SELLER_ID}`));
   const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR");
@@ -1469,7 +1484,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
         <FounderMetric label="Sales yesterday" value={morning.loading ? "…" : morning.data ? formatMoney(morning.data.yesterday.sales) : "—"} icon="sales" trend={morning.data ? `${formatMoney(morning.data.last7.sales)} in 7 days` : "Loading"} tone="green" />
         <FounderMetric label="Ad spend yesterday" value={morning.loading ? "…" : morning.data ? formatMoney(morning.data.yesterday.adSpend) : "—"} icon="growth" trend={morning.data ? `${formatMoney(morning.data.last7.adSpend)} in 7 days, ${morning.data.last7.adOrders} ad orders` : "Loading"} tone="blue" />
         <FounderMetric label="Real profit (settled)" value={moneyToday.loading ? "…" : moneyToday.error || !moneyToday.data?.totals ? "—" : formatMoney(moneyToday.data.totals.profitAfterAds)} icon="chart" trend={moneyToday.data?.window ? `After ads, ${moneyToday.data.window.startDate} to ${moneyToday.data.window.endDate}` : "Loading from Amazon settlements"} tone="gold" />
-        <FounderMetric label="Account status" value={morning.loading ? "…" : morning.data ? (morning.data.cancel.level === "OK" ? "Healthy" : morning.data.cancel.level === "WATCH" ? "Watch" : "At risk") : "—"} icon="shield" trend={morning.data ? `Cancel rate ${morning.data.cancel.ratePercent}% (target under 2%)` : "Loading"} tone={morning.data?.cancel.level === "OK" ? "green" : "gold"} />
+        <FounderMetric label={brand === "BOTH" ? "Account status" : "Account status (whole account)"} value={morning.loading ? "…" : morning.data ? (morning.data.cancel.level === "OK" ? "Healthy" : morning.data.cancel.level === "WATCH" ? "Watch" : "At risk") : "—"} icon="shield" trend={morning.data ? `Cancel rate ${morning.data.cancel.ratePercent}% (target under 2%)` : "Loading"} tone={morning.data?.cancel.level === "OK" ? "green" : "gold"} />
       </section>
 
       {moneyActions.data?.actions?.length ? (
@@ -1488,7 +1503,11 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
         </section>
       ) : null}
 
-      {weekly.data?.rows?.length ? (
+      {brand !== "BOTH" ? (
+        <div style={{ margin: "0 0 14px", fontSize: 13, opacity: 0.75 }}>Showing {brandLabel(brand)} only. The week-over-week card and the account status are for the whole account, so switch to Both brands to see them.</div>
+      ) : null}
+
+      {brand === "BOTH" && weekly.data?.rows?.length ? (
         <section aria-label="This week vs last week" style={{ margin: "0 0 14px", padding: "14px 16px", borderRadius: 14, border: "1px solid #dfe7df", background: "#fff" }}>
           <strong style={{ display: "block", marginBottom: 2 }}>This week vs last week</strong>
           <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>{weekly.data.thisWeek.from} to {weekly.data.thisWeek.to}, against {weekly.data.lastWeek.from} to {weekly.data.lastWeek.to}</div>
@@ -1685,6 +1704,7 @@ function isZiroKartProduct(product: { sku?: string | null; name?: string | null 
 }
 
 function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
+  const [globalBrand] = useBrand();
   const passports = useApi<ApiRows<ProductPassport>>(() => getJson(`/api/product-passports?sellerId=${SELLER_ID}`));
   const economics = useApi<ApiRows<ProductEconomics>>(() => getJson(`/api/product-economics?sellerId=${SELLER_ID}`));
   const costQueue = useApi<ApiRows<CostCompletionQueueItem>>(() => getJson(`/api/product-economics/cost-completion-queue?sellerId=${SELLER_ID}`));
@@ -1708,6 +1728,8 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
   const hasRealProducts = products.length > 0;
   const filteredProducts = products.filter((product) => {
     if (!productMatches(product, query)) return false;
+    if (globalBrand === "ZIRO_KART" && !isZiroKartProduct(product)) return false;
+    if (globalBrand === "LEAFY_DEW" && isZiroKartProduct(product)) return false;
     if (subTab === "Missing Costs" && !productNeedsCost(product)) return false;
     if (filter === "Active" && !normalizeState(product.status).includes("ACTIVE")) return false;
     if (filter === "Leafy Dew" && isZiroKartProduct(product)) return false;
