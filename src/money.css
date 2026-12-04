@@ -68,3 +68,9 @@
 .product-row.pr-real { grid-template-columns: minmax(260px, 1.7fr) minmax(110px, 0.7fr) minmax(120px, 0.7fr) minmax(90px, 0.6fr) minmax(150px, 1fr) minmax(120px, 0.8fr) minmax(120px, 0.8fr) minmax(130px, 0.8fr) minmax(80px, 0.5fr) minmax(80px, 0.5fr) minmax(86px, 0.5fr); min-width: 1480px; }
 .brand-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #4d6656; }
 .brand-switch select { padding: 5px 8px; border-radius: 8px; border: 1px solid #c9d6cc; background: #fff; color: #14301f; font-size: 13px; font-weight: 600; }
+
+.rules-form { display: grid; gap: 10px; max-width: 420px; }
+.rules-form label { display: grid; gap: 4px; font-size: 14px; }
+.rules-form input { padding: 8px 10px; border: 1px solid #cfd6cf; border-radius: 8px; font-size: 15px; }
+.rules-error { color: #b3261e; }
+.rules-ok { color: #1b6e3a; }
