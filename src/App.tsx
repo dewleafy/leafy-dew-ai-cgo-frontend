@@ -1738,7 +1738,7 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
                 <span>Net Profit / Margin</span>
                 <span>Profit Status</span>
                 <span>Readiness</span>
-                <span>Real profit (settled)</span>
+                <span>Real profit (settled, before account charges)</span>
                 <span>Returned</span>
                 <span>Ads</span>
                 <span>Action</span>

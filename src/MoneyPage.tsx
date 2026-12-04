@@ -57,6 +57,7 @@ export type MoneyResponse = {
     productsNeedingCost: number;
     revenueWithoutCost: number;
   };
+  accountLevel?: { total: number; items: Array<{ label: string; amount: number }> };
   perRs100: Split | null;
   products: ProductRow[];
   caveats: string[];
@@ -221,6 +222,12 @@ export function MoneyPage() {
                 </tbody>
               </table>
             </div>
+            {data.accountLevel && data.accountLevel.items.length > 0 ? (
+              <div className="mn-note">
+                <strong>Charges that belong to no product: {fmt(data.accountLevel.total)}.</strong> These are already taken off the profit above, but they do not appear in the product rows, so the rows add up to more than the total.
+                <ul>{data.accountLevel.items.map((i) => <li key={i.label}>{i.label}: {i.amount < 0 ? `${fmt(Math.abs(i.amount))} credit` : fmt(i.amount)}</li>)}</ul>
+              </div>
+            ) : null}
             <p className="mn-note">Profit is before ads. The Ads column is what Amazon Ads tags to each product; account ad spend can be a little higher because some ads are not tagged to a product.</p>
           </div>
 
