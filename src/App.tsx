@@ -1,5 +1,6 @@
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RulesCard } from "./RulesCard";
+import { SafetyCard } from "./SafetyCard";
 import { ContentPage } from "./ContentPage";
 import { SocialMediaPage } from "./SocialMediaPage";
 import { MoneyPage, type MoneyResponse } from "./MoneyPage";
@@ -9712,6 +9713,7 @@ function SettingsPage() {
       {settings.loading ? <LoadingBlock /> : settings.error ? <ErrorBlock /> : (
         <>
           <RulesCard />
+          <SafetyCard />
           <Card title="Current Safety Settings">
             <div className="detail-grid">
               <MetricRow label="Mode" value={<StatusBadge value={current.mode} />} />
