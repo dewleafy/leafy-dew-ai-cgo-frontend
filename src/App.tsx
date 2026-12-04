@@ -1656,6 +1656,17 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
   const passports = useApi<ApiRows<ProductPassport>>(() => getJson(`/api/product-passports?sellerId=${SELLER_ID}`));
   const economics = useApi<ApiRows<ProductEconomics>>(() => getJson(`/api/product-economics?sellerId=${SELLER_ID}`));
   const costQueue = useApi<ApiRows<CostCompletionQueueItem>>(() => getJson(`/api/product-economics/cost-completion-queue?sellerId=${SELLER_ID}`));
+  const moneyRows = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=BOTH`));
+  const returnRows = useApi<{ products: Array<{ sku: string; units: number }> }>(() => getJson(`/api/money/returns?sellerId=${SELLER_ID}`));
+  const realBySku = new Map((moneyRows.data?.products ?? []).map((m) => [m.sku, m]));
+  const returnsBySku = new Map((returnRows.data?.products ?? []).map((r) => [r.sku, r.units]));
+  const realProfitCell = (sku: string): string => {
+    const m = realBySku.get(sku);
+    if (moneyRows.loading) return "…";
+    if (!m) return "No sales yet";
+    if (m.profitBeforeAds === null) return "Needs cost";
+    return formatMoney(m.profitBeforeAds - (m.adSpend ?? 0));
+  };
   const [subTab, setSubTab] = useState("All Products");
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
@@ -1717,7 +1728,7 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
         {loading ? <LoadingBlock text="Loading products..." /> : !hasRealProducts ? <EmptyBlock text="No product data available" /> : filteredProducts.length === 0 ? <EmptyBlock text="No products match this filter." /> : (
           <>
             <div className="product-table">
-              <div className="product-row product-row-head">
+              <div className="product-row pr-real product-row-head">
                 <span>Product</span>
                 <span>SKU</span>
                 <span>ASIN</span>
@@ -1725,10 +1736,13 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
                 <span>Net Profit / Margin</span>
                 <span>Profit Status</span>
                 <span>Readiness</span>
+                <span>Real profit (settled)</span>
+                <span>Returned</span>
+                <span>Ads</span>
                 <span>Action</span>
               </div>
               {pageRows.map((product) => (
-                <div className="product-row" key={product.key}>
+                <div className="product-row pr-real" key={product.key}>
                   <div className="product-cell">
                     <ProductThumb product={product} className="product-thumb" />
                     <strong>{product.name}</strong>
@@ -1739,6 +1753,9 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
                   <span>{formatMoney(product.netProfit)} / {formatPercent(product.margin)}</span>
                   <span><FounderBadge value={product.profitStatus ?? "Not available yet"} /></span>
                   <span><FounderBadge value={product.readiness ?? product.costStatus ?? "Needs data"} /></span>
+                  <span>{realProfitCell(product.sku)}</span>
+                  <span>{returnRows.loading ? "…" : returnsBySku.get(product.sku) ?? 0}</span>
+                  <span>{moneyRows.loading ? "…" : realBySku.get(product.sku)?.adSpend != null ? formatMoney(realBySku.get(product.sku)?.adSpend) : "—"}</span>
                   <span><button type="button" className="secondary" onClick={() => navigate("Product Detail", product)}>View</button></span>
                 </div>
               ))}

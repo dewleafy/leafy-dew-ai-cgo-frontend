@@ -65,3 +65,4 @@
 .mn-details summary { cursor: pointer; font-weight: 600; color: var(--mn-ink); }
 .mn-details ul { margin: 10px 0 0; padding-left: 18px; color: var(--mn-muted); font-size: 13px; line-height: 1.55; }
 .mn-returns { margin: 0 0 12px; padding-left: 18px; line-height: 1.7; color: var(--mn-ink); }
+.product-row.pr-real { grid-template-columns: minmax(260px, 1.7fr) minmax(110px, 0.7fr) minmax(120px, 0.7fr) minmax(90px, 0.6fr) minmax(150px, 1fr) minmax(120px, 0.8fr) minmax(120px, 0.8fr) minmax(130px, 0.8fr) minmax(80px, 0.5fr) minmax(80px, 0.5fr) minmax(86px, 0.5fr); min-width: 1480px; }
