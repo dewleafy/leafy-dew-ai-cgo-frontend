@@ -31,8 +31,8 @@ export function SafetyCard() {
     let live = true;
     Promise.all([
       getJson<{ settings: Settings }>("/api/safety-control/status?sellerId=default"),
-      getJson<{ rows: Event[] }>("/api/safety-control/audit-events?sellerId=default&limit=6")
-    ]).then(([a, b]) => { if (live) { setS(a.settings); setEvents(b.rows ?? []); } })
+      getJson<{ rows: Event[] }>("/api/safety-control/audit-events?sellerId=default&limit=60")
+    ]).then(([a, b]) => { if (live) { setS(a.settings); setEvents((b.rows ?? []).filter((e) => !/SIMULAT|PRACTICE/i.test(e.eventType)).slice(0, 5)); } })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, []);
@@ -50,8 +50,8 @@ export function SafetyCard() {
           <li key={k}>{label}: <span className={s[k] ? "content-tag wait" : "content-tag ok"}>{s[k] ? "ON" : "OFF"}</span></li>
         ))}
       </ul>
-      <h4>Recent changes to these switches</h4>
-      {events.length === 0 ? <p>No changes recorded.</p> : (
+      <h4>Recent real changes to these switches</h4>
+      {events.length === 0 ? <p>No real changes recorded (practice-mode entries are hidden).</p> : (
         <ul className="content-list">
           {events.map((e) => <li key={e.id}>{day(e.createdAt)} · {plain(e.eventType)} · by {e.actor}{e.note ? ` · ${e.note}` : ""}</li>)}
         </ul>
