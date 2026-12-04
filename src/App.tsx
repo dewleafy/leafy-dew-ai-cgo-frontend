@@ -1,5 +1,6 @@
 import { ErrorBoundary } from "./ErrorBoundary";
 import { SocialMediaPage } from "./SocialMediaPage";
+import { MoneyPage } from "./MoneyPage";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, CSSProperties, FormEvent, ReactNode, RefObject } from "react";
 import "./App.css";
@@ -172,6 +173,7 @@ const technicalTabs = [
   "Listing Optimizer",
   "PPC Guardrail Triage",
   "Social Media",
+  "Money",
   "Social Content Calendar",
   // "Approval Center" removed as its own tab 2026-10-16 -- it's now a section rendered inside
   // "Competitor Benchmark Tool" (see CompetitorBenchmarkToolPage). Every former
@@ -1121,6 +1123,7 @@ const essentialNavItems: NavItem[] = [
   { label: "Competitor Benchmark Tool", page: "Competitor Benchmark Tool", note: "Benchmark competitors, review listing drafts, and decide on pending approvals" },
   { label: "Listing Drafts", page: "Listing Drafts", note: "AI-written title, bullet, and description drafts" },
   { label: "Sales & Ads", page: "Sales & Ads", note: "Real sales and ad performance" },
+  { label: "Money", page: "Money", note: "Real profit from Amazon's settlement and your product costs" },
   { label: "Social Media", page: "Social Media", note: "Social media agent crew: plan, create, approve, post, learn" },
   { label: "AI Actions", page: "AI Actions" },
   { label: "Reports", page: "Reports" }
@@ -1350,6 +1353,12 @@ function App() {
             <div className="page">
               <PageHeader title="Social Media" subtitle="A team of agents that plans, writes, checks and schedules your social posts, and stops to ask you at every important step." />
               <SocialMediaPage onOpenCalendar={() => setTechnicalTab("Social Content Calendar")} />
+            </div>
+          )}
+          {activePage === "Money" && (
+            <div className="page">
+              <PageHeader title="Money" subtitle="What you really earned: Amazon's own settlement numbers plus the product and packaging cost you entered. Read only." />
+              <MoneyPage />
             </div>
           )}
           {activePage === "Social Content Calendar" && <SocialContentCalendarPage />}
