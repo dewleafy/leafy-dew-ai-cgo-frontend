@@ -231,6 +231,8 @@ export function MoneyPage() {
             <p className="mn-note">Profit is before ads. The Ads column is what Amazon Ads tags to each product; account ad spend can be a little higher because some ads are not tagged to a product.</p>
           </div>
 
+          <AdsPanel />
+
           <ReturnsPanel />
 
           <details className="mn-card mn-details">
@@ -289,6 +291,67 @@ function ReturnsPanel() {
               </tbody>
             </table>
           </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+type AdsResponse = {
+  ok: boolean;
+  days: number;
+  latestDay: string | null;
+  totals: { spend: number; sales: number; orders: number; clicks: number; acosPercent: number | null; costPerOrder: number | null };
+  byDay: Array<{ day: string; cost: number; sales: number; orders: number; clicks: number }>;
+  products: Array<{ sku: string; name: string; spend: number; sales: number; orders: number }>;
+};
+
+function AdsPanel() {
+  const [ads, setAds] = useState<AdsResponse | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getJson<AdsResponse>("/api/money/ads?sellerId=default")
+      .then((r) => { if (!cancelled) setAds(r); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+  if (!ads) return null;
+  const t = ads.totals;
+  return (
+    <div className="mn-card">
+      <h3>Ads, last {ads.days} days</h3>
+      {ads.byDay.length === 0 ? <p className="mn-note">No ad data in this period.</p> : (
+        <>
+          <p className="mn-note">
+            Spent <strong>{fmt(t.spend)}</strong>, ad sales <strong>{fmt(t.sales)}</strong>, {t.orders} order{t.orders === 1 ? "" : "s"} from ads
+            {t.acosPercent !== null ? `, ads cost ${t.acosPercent}% of the sales they brought` : ", no sales from ads yet"}
+            {t.costPerOrder !== null ? `, ${fmt(t.costPerOrder)} per ad order` : ""}. Amazon credits ad sales for up to 7 days, so the newest days can still rise.
+          </p>
+          <div className="mn-scroll">
+            <table className="mn-table" style={{ minWidth: 0 }}>
+              <thead><tr><th>Day</th><th>Spent</th><th>Clicks</th><th>Ad orders</th><th>Ad sales</th></tr></thead>
+              <tbody>
+                {ads.byDay.map((d) => (
+                  <tr key={d.day}><td>{d.day}</td><td>{fmt(d.cost)}</td><td>{d.clicks}</td><td>{d.orders}</td><td>{fmt(d.sales)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {ads.products.length > 0 ? (
+            <>
+              <h3 style={{ marginTop: 16 }}>Where the ad money went</h3>
+              <div className="mn-scroll">
+                <table className="mn-table" style={{ minWidth: 0 }}>
+                  <thead><tr><th>Product</th><th>Spent</th><th>Ad orders</th><th>Ad sales</th></tr></thead>
+                  <tbody>
+                    {ads.products.slice(0, 8).map((p) => (
+                      <tr key={p.sku}><td><div className="mn-name">{p.name}</div><div className="mn-sub">{p.sku}</div></td><td>{fmt(p.spend)}</td><td>{p.orders}</td><td>{fmt(p.sales)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
         </>
       )}
     </div>
