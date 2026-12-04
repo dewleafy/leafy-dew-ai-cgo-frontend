@@ -64,3 +64,4 @@
 
 .mn-details summary { cursor: pointer; font-weight: 600; color: var(--mn-ink); }
 .mn-details ul { margin: 10px 0 0; padding-left: 18px; color: var(--mn-muted); font-size: 13px; line-height: 1.55; }
+.mn-returns { margin: 0 0 12px; padding-left: 18px; line-height: 1.7; color: var(--mn-ink); }
