@@ -21,6 +21,7 @@ type ProductRow = {
   amazonFees: number;
   productAndPackagingCost: number | null;
   profitBeforeAds: number | null;
+  adSpend?: number | null;
   profitPerUnit: number | null;
   marginPercent: number | null;
   status: "PROFIT" | "LOSS" | "NEEDS_COST_DATA";
@@ -161,8 +162,8 @@ export function MoneyPage() {
             <div className="mn-kpi"><span>Amazon fees</span><strong>{fmt(t.amazonFees)}</strong><em>closing, shipping, refunds, GST on fees</em></div>
             <div className="mn-kpi"><span>Product + packaging</span><strong>{fmt(t.productAndPackagingCost)}</strong><em>from the costs you entered</em></div>
             <div className="mn-kpi"><span>Profit before ads</span><strong className={tone(t.profitBeforeAds)}>{fmt(t.profitBeforeAds)}</strong><em>{t.revenue > 0 ? `${((t.profitBeforeAds / t.revenue) * 100).toFixed(1)}% of sales` : "no sales in this window"}</em></div>
-            <div className="mn-kpi"><span>Ad spend</span><strong>{brand === "BOTH" ? fmt(t.adSpend) : "—"}</strong><em>{brand === "BOTH" ? "whole account, from the settlement" : "ads are not split by brand yet"}</em></div>
-            <div className="mn-kpi mn-kpi-main"><span>Profit after ads</span><strong className={tone(t.profitAfterAds)}>{fmt(t.profitAfterAds)}</strong><em>{brand === "BOTH" ? "what is really left" : "switch to Both to include ads"}</em></div>
+            <div className="mn-kpi"><span>Ad spend</span><strong>{fmt(t.adSpend)}</strong><em>{brand === "BOTH" ? "whole account, on the day it was spent" : "ads Amazon tags to this brand's products"}</em></div>
+            <div className="mn-kpi mn-kpi-main"><span>Profit after ads</span><strong className={tone(t.profitAfterAds)}>{fmt(t.profitAfterAds)}</strong><em>what is really left</em></div>
           </div>
 
           {t.productsNeedingCost > 0 ? (
@@ -197,10 +198,10 @@ export function MoneyPage() {
             <div className="mn-scroll">
               <table className="mn-table">
                 <thead>
-                  <tr><th>Product</th><th>Orders</th><th>Units</th><th>Sales</th><th>Amazon fees</th><th>Cost</th><th>Profit</th><th>Per unit</th></tr>
+                  <tr><th>Product</th><th>Orders</th><th>Units</th><th>Sales</th><th>Amazon fees</th><th>Cost</th><th>Profit before ads</th><th>Ads</th><th>Per unit</th></tr>
                 </thead>
                 <tbody>
-                  {data.products.length === 0 ? <tr><td colSpan={8} className="mn-empty">No orders in this window.</td></tr> : null}
+                  {data.products.length === 0 ? <tr><td colSpan={9} className="mn-empty">No orders in this window.</td></tr> : null}
                   {data.products.map((p) => (
                     <tr key={p.sku}>
                       <td>
@@ -213,13 +214,14 @@ export function MoneyPage() {
                       <td>{fmt(p.amazonFees)}</td>
                       <td>{p.productAndPackagingCost === null ? <span className="mn-pill mn-pill-amber">Needs cost</span> : fmt(p.productAndPackagingCost)}</td>
                       <td className={p.profitBeforeAds === null ? "" : tone(p.profitBeforeAds)}>{p.profitBeforeAds === null ? "—" : fmt(p.profitBeforeAds)}</td>
+                      <td>{p.adSpend === null || p.adSpend === undefined ? "—" : fmt(p.adSpend)}</td>
                       <td className={p.profitPerUnit === null ? "" : tone(p.profitPerUnit)}>{p.profitPerUnit === null ? "—" : fmt(p.profitPerUnit, 2)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mn-note">Profit here is before ads. Ads are shown once for the whole account because Amazon's settlement does not split them by product.</p>
+            <p className="mn-note">Profit is before ads. The Ads column is what Amazon Ads tags to each product; account ad spend can be a little higher because some ads are not tagged to a product.</p>
           </div>
 
           <details className="mn-card mn-details">
