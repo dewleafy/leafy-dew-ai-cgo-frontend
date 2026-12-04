@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./money.css";
 import { getJson } from "./api";
+import { useBrand, BRANDS, type Brand } from "./brand";
 
 /*
   Money tab (slice 2, read only).
@@ -8,7 +9,6 @@ import { getJson } from "./api";
   Nothing here changes anything on Amazon.
 */
 
-type Brand = "BOTH" | "LEAFY_DEW" | "ZIRO_KART";
 
 type ProductRow = {
   sku: string;
@@ -63,11 +63,6 @@ export type MoneyResponse = {
   caveats: string[];
 };
 
-const BRANDS: Array<{ id: Brand; label: string }> = [
-  { id: "BOTH", label: "Both" },
-  { id: "LEAFY_DEW", label: "Leafy Dew" },
-  { id: "ZIRO_KART", label: "Ziro Kart" }
-];
 
 const rupee = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const rupee2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
@@ -88,7 +83,7 @@ function tone(value: number): string {
 }
 
 export function MoneyPage() {
-  const [brand, setBrand] = useState<Brand>("BOTH");
+  const [brand, setBrand] = useBrand();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [data, setData] = useState<MoneyResponse | null>(null);
@@ -231,9 +226,9 @@ export function MoneyPage() {
             <p className="mn-note">Profit is before ads. The Ads column is what Amazon Ads tags to each product; account ad spend can be a little higher because some ads are not tagged to a product.</p>
           </div>
 
-          <AdsPanel />
+          <AdsPanel brand={brand} />
 
-          <ReturnsPanel />
+          <ReturnsPanel brand={brand} />
 
           <details className="mn-card mn-details">
             <summary>How these numbers are worked out</summary>
@@ -254,16 +249,17 @@ type ReturnsResponse = {
   products: Array<{ sku: string; name: string; units: number; topReason: string; reasons: Array<{ label: string; units: number }> }>;
 };
 
-function ReturnsPanel() {
+function ReturnsPanel({ brand }: { brand: Brand }) {
   const [ret, setRet] = useState<ReturnsResponse | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    getJson<ReturnsResponse>("/api/money/returns?sellerId=default")
+    setRet(null);
+    getJson<ReturnsResponse>(`/api/money/returns?sellerId=default&brand=${brand}`)
       .then((r) => { if (!cancelled) setRet(r); })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [brand]);
   if (failed) return null;
   if (!ret) return null;
   return (
@@ -310,23 +306,25 @@ type AdLimitsResponse = {
   rows: Array<{ sku: string; name: string; spend: number; totalOrders: number; selling: boolean; limitPerOrder: number; spendPerOrder: number | null; status: "OVER" | "WATCH" | "OK"; suggestion: string }>;
 };
 
-function AdsPanel() {
+function AdsPanel({ brand }: { brand: Brand }) {
   const [ads, setAds] = useState<AdsResponse | null>(null);
   const [limits, setLimits] = useState<AdLimitsResponse | null>(null);
   useEffect(() => {
     let cancelled = false;
-    getJson<AdLimitsResponse>("/api/money/ad-limits?sellerId=default")
+    setLimits(null);
+    getJson<AdLimitsResponse>(`/api/money/ad-limits?sellerId=default&brand=${brand}`)
       .then((r) => { if (!cancelled) setLimits(r); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, []);
+  }, [brand]);
   useEffect(() => {
     let cancelled = false;
-    getJson<AdsResponse>("/api/money/ads?sellerId=default")
+    setAds(null);
+    getJson<AdsResponse>(`/api/money/ads?sellerId=default&brand=${brand}`)
       .then((r) => { if (!cancelled) setAds(r); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, []);
+  }, [brand]);
   if (!ads) return null;
   const t = ads.totals;
   return (
