@@ -224,6 +224,8 @@ export function MoneyPage() {
             <p className="mn-note">Profit is before ads. The Ads column is what Amazon Ads tags to each product; account ad spend can be a little higher because some ads are not tagged to a product.</p>
           </div>
 
+          <ReturnsPanel />
+
           <details className="mn-card mn-details">
             <summary>How these numbers are worked out</summary>
             <ul>{data.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
@@ -231,6 +233,57 @@ export function MoneyPage() {
           </details>
         </>
       ) : null}
+    </div>
+  );
+}
+
+type ReturnsResponse = {
+  ok: boolean;
+  days: number;
+  totalUnits: number;
+  reasons: Array<{ label: string; units: number; percent: number }>;
+  products: Array<{ sku: string; name: string; units: number; topReason: string; reasons: Array<{ label: string; units: number }> }>;
+};
+
+function ReturnsPanel() {
+  const [ret, setRet] = useState<ReturnsResponse | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getJson<ReturnsResponse>("/api/money/returns?sellerId=default")
+      .then((r) => { if (!cancelled) setRet(r); })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, []);
+  if (failed) return null;
+  if (!ret) return null;
+  return (
+    <div className="mn-card">
+      <h3>Why products come back</h3>
+      {ret.totalUnits === 0 ? <p className="mn-note">No returns in the last {ret.days} days.</p> : (
+        <>
+          <p className="mn-note">{ret.totalUnits} returned in the last {ret.days} days (Amazon only lets us pull about the last 30 days of return details).</p>
+          <ul className="mn-returns">
+            {ret.reasons.map((r) => (
+              <li key={r.label}><strong>{r.label}</strong>: {r.units} ({r.percent}%)</li>
+            ))}
+          </ul>
+          <div className="mn-scroll">
+            <table className="mn-table" style={{ minWidth: 0 }}>
+              <thead><tr><th>Product</th><th>Returned</th><th>Main reason</th></tr></thead>
+              <tbody>
+                {ret.products.map((p) => (
+                  <tr key={p.sku}>
+                    <td><div className="mn-name">{p.name}</div><div className="mn-sub">{p.sku}</div></td>
+                    <td>{p.units}</td>
+                    <td>{p.topReason}{p.reasons.length > 1 ? ` (+${p.reasons.length - 1} more)` : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   );
 }
