@@ -1408,6 +1408,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const alerts = useApi<AlertSummary>(() => alertCenterApi.summary(SELLER_ID));
   const moneyToday = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=BOTH`));
   const moneyActions = useApi<{ ok: boolean; actions: Array<{ id: string; level: "HIGH" | "MEDIUM" | "LOW"; title: string; detail: string; where: "Money" | "Products" }> }>(() => getJson(`/api/money/actions?sellerId=${SELLER_ID}`));
+  const weekly = useApi<{ ok: boolean; thisWeek: { from: string; to: string }; lastWeek: { from: string; to: string }; note: string; rows: Array<{ key: string; label: string; thisWeek: number | null; lastWeek: number | null; unit: "count" | "rupees"; verdict: "BETTER" | "WORSE" | "SAME" | "UNKNOWN" }> }>(() => getJson(`/api/money/weekly?sellerId=${SELLER_ID}`));
   const strategy = useApi<StrategyResponse>(() => getJson(`/api/strategy/weekly?sellerId=${SELLER_ID}`));
   const brandHealthToday = useApi<BrandHealthResponse>(() => getJson(`/api/brand-health/summary?sellerId=${SELLER_ID}`));
   const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR");
@@ -1475,6 +1476,25 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
               <button type="button" className="secondary" onClick={() => navigate(a.where)}>Open {a.where}</button>
             </div>
           ))}
+        </section>
+      ) : null}
+
+      {weekly.data?.rows?.length ? (
+        <section aria-label="This week vs last week" style={{ margin: "0 0 14px", padding: "14px 16px", borderRadius: 14, border: "1px solid #dfe7df", background: "#fff" }}>
+          <strong style={{ display: "block", marginBottom: 2 }}>This week vs last week</strong>
+          <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>{weekly.data.thisWeek.from} to {weekly.data.thisWeek.to}, against {weekly.data.lastWeek.from} to {weekly.data.lastWeek.to}</div>
+          {weekly.data.rows.map((r) => {
+            const show = (n: number | null) => (n === null ? "none" : r.unit === "rupees" ? formatMoney(n) : String(n));
+            return (
+              <div key={r.key} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid #eef2ee" }}>
+                <span style={{ flex: 1 }}>{r.label}</span>
+                <span style={{ width: 90, textAlign: "right", fontWeight: 600 }}>{show(r.thisWeek)}</span>
+                <span style={{ width: 90, textAlign: "right", opacity: 0.6 }}>{show(r.lastWeek)}</span>
+                <span style={{ width: 64, textAlign: "center", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: r.verdict === "BETTER" ? "#e5f4e4" : r.verdict === "WORSE" ? "#fdecea" : "#eef2ee", color: r.verdict === "BETTER" ? "#2e7d32" : r.verdict === "WORSE" ? "#c0392b" : "#555" }}>{r.verdict === "BETTER" ? "Better" : r.verdict === "WORSE" ? "Worse" : r.verdict === "SAME" ? "Same" : "-"}</span>
+              </div>
+            );
+          })}
+          <div style={{ fontSize: 12, opacity: 0.7, marginTop: 8 }}>{weekly.data.note}</div>
         </section>
       ) : null}
 
