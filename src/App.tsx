@@ -1407,7 +1407,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const salesSummary = useApi<AmazonSpSalesSummary>(() => getJson(`/api/amazon-sp/sales-summary?sellerId=${SELLER_ID}&days=7`));
   const alerts = useApi<AlertSummary>(() => alertCenterApi.summary(SELLER_ID));
   const moneyToday = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=BOTH`));
-  const cancelRate = useApi<{ ok: boolean; orders: number; cancelled: number; ratePercent: number; level: "OK" | "WATCH" | "AT_RISK"; targetPercent: number; days: number }>(() => getJson(`/api/money/cancel-rate?sellerId=${SELLER_ID}`));
+  const moneyActions = useApi<{ ok: boolean; actions: Array<{ id: string; level: "HIGH" | "MEDIUM" | "LOW"; title: string; detail: string; where: "Money" | "Products" }> }>(() => getJson(`/api/money/actions?sellerId=${SELLER_ID}`));
   const strategy = useApi<StrategyResponse>(() => getJson(`/api/strategy/weekly?sellerId=${SELLER_ID}`));
   const brandHealthToday = useApi<BrandHealthResponse>(() => getJson(`/api/brand-health/summary?sellerId=${SELLER_ID}`));
   const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR");
@@ -1462,10 +1462,20 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
         </div>
       </div>
 
-      {cancelRate.data && cancelRate.data.level !== "OK" ? (
-        <div role="alert" style={{ margin: "0 0 12px", padding: "12px 16px", borderRadius: 10, border: "1px solid", borderColor: cancelRate.data.level === "AT_RISK" ? "#c0392b" : "#d4a017", background: cancelRate.data.level === "AT_RISK" ? "#fdecea" : "#fff8e1", color: "#3b2a1a" }}>
-          <strong>Cancel rate {cancelRate.data.ratePercent}%</strong> ({cancelRate.data.cancelled} of {cancelRate.data.orders} orders in {cancelRate.data.days} days). Amazon wants under {cancelRate.data.targetPercent}%. {cancelRate.data.level === "AT_RISK" ? "Your seller-fulfilled offers can be switched off if this stays high." : "Getting close to the limit."}
-        </div>
+      {moneyActions.data?.actions?.length ? (
+        <section aria-label="What to do" style={{ margin: "0 0 14px", padding: "14px 16px", borderRadius: 14, border: "1px solid #dfe7df", background: "#fff" }}>
+          <strong style={{ display: "block", marginBottom: 8 }}>What to do now</strong>
+          {moneyActions.data.actions.slice(0, 3).map((a) => (
+            <div key={a.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderTop: "1px solid #eef2ee" }}>
+              <span style={{ flex: "0 0 auto", marginTop: 2, padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: a.level === "HIGH" ? "#fdecea" : a.level === "MEDIUM" ? "#fff8e1" : "#eef2ee", color: a.level === "HIGH" ? "#c0392b" : "#8a6d00" }}>{a.level === "HIGH" ? "Urgent" : a.level === "MEDIUM" ? "Soon" : "Later"}</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 600 }}>{a.title}</div>
+                <div style={{ fontSize: 13, opacity: 0.8 }}>{a.detail}</div>
+              </div>
+              <button type="button" className="secondary" onClick={() => navigate(a.where)}>Open {a.where}</button>
+            </div>
+          ))}
+        </section>
       ) : null}
 
       <section className="quick-status-strip g8-kpis">
