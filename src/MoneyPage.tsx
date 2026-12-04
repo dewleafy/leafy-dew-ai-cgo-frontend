@@ -306,8 +306,20 @@ type AdsResponse = {
   products: Array<{ sku: string; name: string; spend: number; sales: number; orders: number }>;
 };
 
+type AdLimitsResponse = {
+  rows: Array<{ sku: string; name: string; spend: number; totalOrders: number; selling: boolean; limitPerOrder: number; spendPerOrder: number | null; status: "OVER" | "WATCH" | "OK"; suggestion: string }>;
+};
+
 function AdsPanel() {
   const [ads, setAds] = useState<AdsResponse | null>(null);
+  const [limits, setLimits] = useState<AdLimitsResponse | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getJson<AdLimitsResponse>("/api/money/ad-limits?sellerId=default")
+      .then((r) => { if (!cancelled) setLimits(r); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
   useEffect(() => {
     let cancelled = false;
     getJson<AdsResponse>("/api/money/ads?sellerId=default")
@@ -337,6 +349,29 @@ function AdsPanel() {
               </tbody>
             </table>
           </div>
+          {limits && limits.rows.length > 0 ? (
+            <>
+              <h3 style={{ marginTop: 16 }}>Is each product within your ad limit?</h3>
+              <p className="mn-note">Your rule: Rs 30 of ads per order for a product that sells (5+ orders in 14 days), Rs 60 for the rest. These are suggestions only; nothing is changed on Amazon without your approval.</p>
+              <div className="mn-scroll">
+                <table className="mn-table" style={{ minWidth: 0 }}>
+                  <thead><tr><th>Product</th><th>Ad spend</th><th>Orders (14d)</th><th>Per order</th><th>Limit</th><th>What to do</th></tr></thead>
+                  <tbody>
+                    {limits.rows.map((r) => (
+                      <tr key={r.sku}>
+                        <td><div className="mn-name">{r.name}</div><div className="mn-sub">{r.sku}</div></td>
+                        <td>{fmt(r.spend)}</td>
+                        <td>{r.totalOrders}</td>
+                        <td>{r.spendPerOrder === null ? "no orders" : fmt(r.spendPerOrder)}</td>
+                        <td>{fmt(r.limitPerOrder)}</td>
+                        <td><span className={r.status === "OVER" ? "mn-pill mn-pill-amber" : "mn-pill"}>{r.status === "OVER" ? "Over limit" : r.status === "WATCH" ? "Watch" : "OK"}</span> {r.suggestion}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
           {ads.products.length > 0 ? (
             <>
               <h3 style={{ marginTop: 16 }}>Where the ad money went</h3>
