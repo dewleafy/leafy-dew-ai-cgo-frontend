@@ -1,4 +1,5 @@
 import { ErrorBoundary } from "./ErrorBoundary";
+import { RulesCard } from "./RulesCard";
 import { SocialMediaPage } from "./SocialMediaPage";
 import { MoneyPage, type MoneyResponse } from "./MoneyPage";
 import { useBrand, BRANDS, brandLabel } from "./brand";
@@ -9706,6 +9707,7 @@ function SettingsPage() {
       <PageHeader title="Settings" subtitle="V1 keeps risky Amazon execution disabled." />
       {settings.loading ? <LoadingBlock /> : settings.error ? <ErrorBlock /> : (
         <>
+          <RulesCard />
           <Card title="Current Safety Settings">
             <div className="detail-grid">
               <MetricRow label="Mode" value={<StatusBadge value={current.mode} />} />
