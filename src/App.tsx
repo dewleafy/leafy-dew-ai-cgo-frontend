@@ -1409,6 +1409,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const moneyToday = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=BOTH`));
   const moneyActions = useApi<{ ok: boolean; actions: Array<{ id: string; level: "HIGH" | "MEDIUM" | "LOW"; title: string; detail: string; where: "Money" | "Products" }> }>(() => getJson(`/api/money/actions?sellerId=${SELLER_ID}`));
   const weekly = useApi<{ ok: boolean; thisWeek: { from: string; to: string }; lastWeek: { from: string; to: string }; note: string; rows: Array<{ key: string; label: string; thisWeek: number | null; lastWeek: number | null; unit: "count" | "rupees"; verdict: "BETTER" | "WORSE" | "SAME" | "UNKNOWN" }> }>(() => getJson(`/api/money/weekly?sellerId=${SELLER_ID}`));
+  const morning = useApi<{ ok: boolean; yesterdayDate: string; adsLatestDay: string | null; yesterday: { orders: number; sales: number; adSpend: number; adOrders: number }; last7: { orders: number; sales: number; adSpend: number; adOrders: number }; cancel: { ratePercent: number; level: "OK" | "WATCH" | "AT_RISK"; cancelled: number; orders: number } }>(() => getJson(`/api/money/morning?sellerId=${SELLER_ID}`));
   const strategy = useApi<StrategyResponse>(() => getJson(`/api/strategy/weekly?sellerId=${SELLER_ID}`));
   const brandHealthToday = useApi<BrandHealthResponse>(() => getJson(`/api/brand-health/summary?sellerId=${SELLER_ID}`));
   const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR");
@@ -1463,6 +1464,14 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
         </div>
       </div>
 
+      <section aria-label="Morning snapshot" className="quick-status-strip g8-kpis">
+        <FounderMetric label="Orders yesterday" value={morning.loading ? "…" : morning.data ? morning.data.yesterday.orders : "—"} icon="box" trend={morning.data ? `${morning.data.last7.orders} in the last 7 days` : "Loading"} />
+        <FounderMetric label="Sales yesterday" value={morning.loading ? "…" : morning.data ? formatMoney(morning.data.yesterday.sales) : "—"} icon="sales" trend={morning.data ? `${formatMoney(morning.data.last7.sales)} in 7 days` : "Loading"} tone="green" />
+        <FounderMetric label="Ad spend yesterday" value={morning.loading ? "…" : morning.data ? formatMoney(morning.data.yesterday.adSpend) : "—"} icon="growth" trend={morning.data ? `${formatMoney(morning.data.last7.adSpend)} in 7 days, ${morning.data.last7.adOrders} ad orders` : "Loading"} tone="blue" />
+        <FounderMetric label="Real profit (settled)" value={moneyToday.loading ? "…" : moneyToday.error || !moneyToday.data?.totals ? "—" : formatMoney(moneyToday.data.totals.profitAfterAds)} icon="chart" trend={moneyToday.data?.window ? `After ads, ${moneyToday.data.window.startDate} to ${moneyToday.data.window.endDate}` : "Loading from Amazon settlements"} tone="gold" />
+        <FounderMetric label="Account status" value={morning.loading ? "…" : morning.data ? (morning.data.cancel.level === "OK" ? "Healthy" : morning.data.cancel.level === "WATCH" ? "Watch" : "At risk") : "—"} icon="shield" trend={morning.data ? `Cancel rate ${morning.data.cancel.ratePercent}% (target under 2%)` : "Loading"} tone={morning.data?.cancel.level === "OK" ? "green" : "gold"} />
+      </section>
+
       {moneyActions.data?.actions?.length ? (
         <section aria-label="What to do" style={{ margin: "0 0 14px", padding: "14px 16px", borderRadius: 14, border: "1px solid #dfe7df", background: "#fff" }}>
           <strong style={{ display: "block", marginBottom: 8 }}>What to do now</strong>
@@ -1498,6 +1507,8 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
         </section>
       ) : null}
 
+      <details className="today-more" style={{ margin: "6px 0 0" }}>
+        <summary style={{ cursor: "pointer", fontWeight: 600, padding: "10px 4px" }}>More detail: product health, attention list, catalog preview</summary>
       <section className="quick-status-strip g8-kpis">
         <FounderMetric label="Products" value={today.loading || passports.loading ? "..." : productCount || "-"} icon="box" trend={productCount ? `${activeListings || 0} active listings` : "No product data available"} />
         <FounderMetric label="Total Sales (7d)" value={salesSummary.loading ? "…" : formatMoney(salesSummary.data?.totalSales)} icon="sales" trend={salesSummary.error ? "Could not load real sales" : "Real store sales, all orders"} tone="green" />
@@ -1606,6 +1617,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
           </button>
         </div>
       </section>
+      </details>
     </div>
   );
 }
