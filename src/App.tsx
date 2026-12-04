@@ -1686,6 +1686,8 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
     if (filter === "Listing Needs Work" && productStatusTone(product.readiness) === "good") return false;
     return true;
   });
+  const activityOf = (sku: string) => (realBySku.has(sku) ? 2 : 0) + ((returnsBySku.get(sku) ?? 0) > 0 ? 1 : 0);
+  filteredProducts.sort((x, y) => activityOf(y.sku) - activityOf(x.sku));
   const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
   const safePage = Math.min(page, totalPages);
