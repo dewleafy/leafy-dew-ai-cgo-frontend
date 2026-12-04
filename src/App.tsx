@@ -1,6 +1,6 @@
 import { ErrorBoundary } from "./ErrorBoundary";
 import { SocialMediaPage } from "./SocialMediaPage";
-import { MoneyPage } from "./MoneyPage";
+import { MoneyPage, type MoneyResponse } from "./MoneyPage";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, CSSProperties, FormEvent, ReactNode, RefObject } from "react";
 import "./App.css";
@@ -1406,6 +1406,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const adsSummary = useApi<AmazonAdsDashboardSummary>(() => getJson(`/api/amazon-ads/dashboard-summary?sellerId=${SELLER_ID}&days=7`));
   const salesSummary = useApi<AmazonSpSalesSummary>(() => getJson(`/api/amazon-sp/sales-summary?sellerId=${SELLER_ID}&days=7`));
   const alerts = useApi<AlertSummary>(() => alertCenterApi.summary(SELLER_ID));
+  const moneyToday = useApi<MoneyResponse>(() => getJson(`/api/money/summary?sellerId=${SELLER_ID}&brand=BOTH`));
   const strategy = useApi<StrategyResponse>(() => getJson(`/api/strategy/weekly?sellerId=${SELLER_ID}`));
   const brandHealthToday = useApi<BrandHealthResponse>(() => getJson(`/api/brand-health/summary?sellerId=${SELLER_ID}`));
   const poorTrustBrands = (brandHealthToday.data?.data?.brands ?? []).filter((b) => b.trustLabel === "POOR");
@@ -1423,7 +1424,6 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
   const listingIdeas = todayCommandNumber(data, ["listingDrafts", "totalListingDrafts", "listingIdeas"]);
   const ppcRisks = todayCommandNumber(data, ["ppcRisks", "highRiskApprovals", "highRiskCount"]);
   const profitRisks = products.filter(productLowProfit).length;
-  const realProfit = computeRealProfitSummary(salesSummary.data?.bySku ?? [], rowsOf<ProductEconomics>(economics.data), readNumber(adsSummary.data?.totals?.cost));
   const openAlertCount = readNumber(alerts.data?.openAlerts);
   const highAlertCount = readNumber(alerts.data?.highAlerts);
 
@@ -1464,7 +1464,7 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
       <section className="quick-status-strip g8-kpis">
         <FounderMetric label="Products" value={today.loading || passports.loading ? "..." : productCount || "-"} icon="box" trend={productCount ? `${activeListings || 0} active listings` : "No product data available"} />
         <FounderMetric label="Total Sales (7d)" value={salesSummary.loading ? "…" : formatMoney(salesSummary.data?.totalSales)} icon="sales" trend={salesSummary.error ? "Could not load real sales" : "Real store sales, all orders"} tone="green" />
-        <FounderMetric label="Real Profit (7d)" value={salesSummary.loading || economics.loading || adsSummary.loading ? "…" : formatMoney(realProfit.netProfitAfterAds)} icon="chart" trend={realProfitTrendText(realProfit)} tone="gold" />
+        <FounderMetric label="Real Profit (settled)" value={moneyToday.loading ? "…" : moneyToday.error || !moneyToday.data?.totals ? "—" : formatMoney(moneyToday.data.totals.profitAfterAds)} icon="chart" trend={moneyToday.data?.window ? `After ads, ${moneyToday.data.window.startDate} to ${moneyToday.data.window.endDate}. Open Money for details.` : moneyToday.error ? "Could not load Money" : "Loading from Amazon settlements"} tone="gold" />
         <FounderMetric label="Ad Spend vs ACOS (7d)" value={adsSummary.loading ? "…" : formatPercent(adsSummary.data?.totals?.acos)} icon="growth" trend={`Ad sales ${adsSummary.loading ? "…" : formatMoney(adsSummary.data?.totals?.sales)}`} tone="blue" />
         <FounderMetric label="Waiting for you" value={pendingApprovalCount || "0"} icon="approval" trend={pendingApprovalCount ? "Recommendations to decide" : "Nothing pending"} />
       </section>

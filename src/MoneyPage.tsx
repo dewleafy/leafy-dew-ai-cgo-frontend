@@ -37,7 +37,7 @@ type Split = {
   profitAfterAds: number;
 };
 
-type MoneyResponse = {
+export type MoneyResponse = {
   ok: boolean;
   window: { startDate: string; endDate: string };
   availableData: { earliest: string | null; latest: string | null; isStale: boolean };
