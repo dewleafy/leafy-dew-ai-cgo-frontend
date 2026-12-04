@@ -74,3 +74,8 @@
 .rules-form input { padding: 8px 10px; border: 1px solid #cfd6cf; border-radius: 8px; font-size: 15px; }
 .rules-error { color: #b3261e; }
 .rules-ok { color: #1b6e3a; }
+
+.content-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.content-tag { margin-left: 8px; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+.content-tag.wait { background: #fff4d6; color: #7a5a00; }
+.content-tag.ok { background: #e3f4e8; color: #1b6e3a; }
