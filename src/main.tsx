@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { AuthGate } from './AuthGate.tsx'
+import { ChannelGate } from './ChannelGate.tsx'
 import { ShopPage } from './ShopPage.tsx'
 
 // /shop is the public link-in-bio page. It needs no login and never loads the private app.
@@ -16,7 +17,9 @@ createRoot(document.getElementById('root')!).render(
         <ShopPage />
       ) : (
         <AuthGate>
-          <App />
+          <ChannelGate>
+            <App />
+          </ChannelGate>
         </AuthGate>
       )}
     </ErrorBoundary>
