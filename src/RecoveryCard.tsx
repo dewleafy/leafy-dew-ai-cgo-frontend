@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import "./money.css";
+import { getJson } from "./api";
+import { useBrand } from "./brand";
+
+type Factor = { key: string; label: string; status: "PROBLEM" | "OK" | "UNKNOWN"; note: string };
+type Plan = {
+  sku: string; name: string; headline: string; factors: Factor[];
+  steps: Array<{ order: number; action: string; why: string; watch: string }>;
+  checkpoints: Array<{ day: number; look: string; ifNotWorking: string }>;
+};
+type Reply = { ok: boolean; plans: Plan[]; checked: number };
+
+export function RecoveryCard() {
+  const [brand] = useBrand();
+  const [d, setD] = useState<Reply | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setState("loading");
+    getJson<Reply>(`/api/money/recovery?brand=${brand}`)
+      .then((r) => { if (live) { setD(r); setState("ready"); } })
+      .catch(() => { if (live) setState("error"); });
+    return () => { live = false; };
+  }, [brand]);
+
+  if (state === "loading") return null;
+  if (state === "error" || !d) return <section className="card"><h3>Products not selling</h3><p>Could not load right now.</p></section>;
+  if (d.plans.length === 0) return <section className="card"><h3>Products not selling</h3><p>No active product is stuck. {d.checked} checked.</p></section>;
+
+  return (
+    <section className="card" aria-label="Products not selling">
+      <h3>Products not selling ({d.plans.length})</h3>
+      <p className="mn-note">For each one: what we found, the plan, and when to check. Checks are on day 2 and day 4, not after a week. Suggestions only; nothing changes on Amazon.</p>
+      {d.plans.slice(0, 8).map((p) => {
+        const isOpen = open === p.sku;
+        return (
+          <div key={p.sku} className="rec-item">
+            <button type="button" className="rec-head" onClick={() => setOpen(isOpen ? null : p.sku)}>
+              <strong>{p.name.length > 60 ? `${p.name.slice(0, 57)}...` : p.name}</strong>
+              <span className="content-tag wait">{p.headline}</span>
+            </button>
+            <div className="rec-first">Step 1: {p.steps[0].action}</div>
+            {isOpen ? (
+              <div className="rec-body">
+                <h4>What we found</h4>
+                <ul className="content-list">
+                  {p.factors.map((f) => (
+                    <li key={f.key}><span className={f.status === "PROBLEM" ? "content-tag wait" : f.status === "OK" ? "content-tag ok" : "content-tag"}>{f.status === "PROBLEM" ? "Problem" : f.status === "OK" ? "OK" : "Unknown"}</span> {f.label}: {f.note}</li>
+                  ))}
+                </ul>
+                <h4>Plan</h4>
+                <ol>{p.steps.map((s) => <li key={s.order}><strong>{s.action}</strong> {s.why} Watch: {s.watch}</li>)}</ol>
+                <h4>When to check</h4>
+                <ul className="content-list">
+                  {p.checkpoints.map((c) => <li key={c.day}><strong>Day {c.day}:</strong> {c.look} If not working: {c.ifNotWorking}</li>)}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

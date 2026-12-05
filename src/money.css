@@ -79,3 +79,9 @@
 .content-tag { margin-left: 8px; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
 .content-tag.wait { background: #fff4d6; color: #7a5a00; }
 .content-tag.ok { background: #e3f4e8; color: #1b6e3a; }
+
+.rec-item { border-top: 1px solid #eef2ee; padding: 10px 0; }
+.rec-head { all: unset; cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rec-first { font-size: 14px; margin-top: 4px; }
+.rec-body { margin-top: 8px; font-size: 14px; }
+.rec-body h4 { margin: 10px 0 4px; }

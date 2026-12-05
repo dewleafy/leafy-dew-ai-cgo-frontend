@@ -1,5 +1,6 @@
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RulesCard } from "./RulesCard";
+import { RecoveryCard } from "./RecoveryCard";
 import { SafetyCard } from "./SafetyCard";
 import { ContentPage } from "./ContentPage";
 import { SocialMediaPage } from "./SocialMediaPage";
@@ -1512,6 +1513,8 @@ function TodayDashboard({ navigate }: { navigate: FounderNavigate }) {
           ))}
         </section>
       ) : null}
+
+      <RecoveryCard />
 
       {brand !== "BOTH" ? (
         <div style={{ margin: "0 0 14px", fontSize: 13, opacity: 0.75 }}>Showing {brandLabel(brand)} only. The week-over-week card and the account status are for the whole account, so switch to Both brands to see them.</div>
