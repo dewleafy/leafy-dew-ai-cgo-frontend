@@ -3,6 +3,7 @@ import { RulesCard } from "./RulesCard";
 import { RecoveryCard } from "./RecoveryCard";
 import { SafetyCard } from "./SafetyCard";
 import { ContentPage } from "./ContentPage";
+import { ImagesPage } from "./ImagesPage";
 import { SocialMediaPage } from "./SocialMediaPage";
 import { MoneyPage, type MoneyResponse } from "./MoneyPage";
 import { useBrand, BRANDS, brandLabel } from "./brand";
@@ -180,6 +181,7 @@ const technicalTabs = [
   "Social Media",
   "Money",
   "Content",
+  "Images",
   "Social Content Calendar",
   // "Approval Center" removed as its own tab 2026-10-16 -- it's now a section rendered inside
   // "Competitor Benchmark Tool" (see CompetitorBenchmarkToolPage). Every former
@@ -1131,6 +1133,7 @@ const essentialNavItems: NavItem[] = [
   { label: "Sales & Ads", page: "Sales & Ads", note: "Real sales and ad performance" },
   { label: "Money", page: "Money", note: "Real profit from Amazon's settlement and your product costs" },
   { label: "Content", page: "Content", note: "Listing and social content waiting for your review" },
+  { label: "Images", page: "Images", note: "What to change in each product picture" },
   { label: "Social Media", page: "Social Media", note: "Social media agent crew: plan, create, approve, post, learn" },
   { label: "AI Actions", page: "AI Actions" },
   { label: "Reports", page: "Reports" }
@@ -1382,6 +1385,7 @@ function App() {
             </div>
           )}
           {activePage === "Content" && <ContentPage go={(page) => setTechnicalTab(page)} />}
+          {activePage === "Images" && <ImagesPage />}
           {activePage === "Social Content Calendar" && <SocialContentCalendarPage />}
           {activePage === "Engine Command Center" && <EngineCommandCenterPage />}
           {activePage === "Approval Execution" && <ApprovalExecutionPage setActiveTab={setTechnicalTab} />}
