@@ -216,6 +216,7 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
                   <p>{x.note}</p>
                   <p><span className={`img-badge ${x.status === "APPROVED" ? "good" : x.status === "REJECTED" ? "bad" : "mid"}`}>{x.status === "APPROVED" ? "You approved this" : x.status === "REJECTED" ? "You rejected this" : "Waiting for your decision"}</span></p>
                   {x.status === "PENDING" ? <p><button type="button" onClick={() => decide(x.id, "APPROVED")}>Approve</button>{" "}<button type="button" onClick={() => decide(x.id, "REJECTED")}>Reject</button></p> : null}
+                  {x.data_url ? <p><a href={x.data_url} download={`sample-main-${x.id.slice(0, 6)}.jpg`}>Download this sample</a></p> : null}
                   {x.status === "APPROVED" ? <p className="img-small">Approved is only a note for now. To use it, download it and upload it in Seller Central yourself. Live upload stays OFF.</p> : null}
                 </div>
               </div>
