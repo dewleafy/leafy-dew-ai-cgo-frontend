@@ -9,6 +9,7 @@ type Audit = { sku: string; name: string; aiStatus: string; summary: { missing: 
 type Plan = { sku: string; name: string };
 type CStatus = { state: "NO_RUN" | "WAITING_FOR_APPROVAL" | "NO_DATA" | "READY"; approved: number; competitors: Array<{ asin: string; title: string; rank: number | null; reviews: number | null; price: number | null; pictures: number }> };
 type CReport = { gaps: Array<{ gap: string; seenIn: string; why: string }>; weTheyDont: string[]; summary: string };
+type Sample = { id: string; status: string; note: string | null; data_url?: string; source_slot: number | null };
 type CReply = { status: CStatus; report: CReport | null; aiStatus: string | null };
 
 const TYPE_WORDS: Record<string, string> = { MAIN: "Main picture", LIFESTYLE: "In use at home", INFOGRAPHIC: "Features", CLOSE_UP: "Close-up", SIZE_OR_SCALE: "Size", PACK_OR_SET: "What is in the box", ANGLE: "Another angle", OTHER: "Other" };
@@ -26,6 +27,9 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
   const [comp, setComp] = useState<CReply | null>(null);
   const [cBusy, setCBusy] = useState(false);
   const [cMsg, setCMsg] = useState("");
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [sBusy, setSBusy] = useState(false);
+  const [sMsg, setSMsg] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sku, setSku] = useState("");
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -41,7 +45,8 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
   useEffect(() => {
     if (!sku) return;
     let live = true;
-    setLoading(true); setAudit(null); setOpen(null); setErr(""); setComp(null); setCMsg("");
+    setLoading(true); setAudit(null); setOpen(null); setErr(""); setComp(null); setCMsg(""); setSamples([]); setSMsg("");
+    getJson<{ samples: Sample[] }>(`/api/image-studio/samples?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setSamples(r.samples); }).catch(() => undefined);
     getJson<CReply>(`/api/image-studio/competitors?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setComp(r); }).catch(() => undefined);
     getJson<{ audit: Audit | null }>(`/api/image-studio/audit?sku=${encodeURIComponent(sku)}`)
       .then((r) => { if (live) setAudit(r.audit); })
@@ -55,6 +60,21 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
     try { const r = await postJson<{ audit: Audit }>("/api/image-studio/audit", { sku }); setAudit(r.audit); }
     catch { setErr("The check did not finish. Please try again."); }
     setBusy(false);
+  }
+
+  async function makeSample() {
+    setSBusy(true); setSMsg("");
+    try {
+      const r = await postJson<{ sample: Sample | null; message: string }>("/api/image-studio/samples", { sku });
+      if (r.sample) setSamples((x) => [r.sample!, ...x]); else setSMsg(r.message);
+    } catch { setSMsg("Could not make the sample right now."); }
+    setSBusy(false);
+  }
+  async function decide(id: string, decision: "APPROVED" | "REJECTED") {
+    try {
+      await postJson(`/api/image-studio/samples/${id}/decision`, { decision });
+      setSamples((x) => x.map((s) => (s.id === id ? { ...s, status: decision } : s)));
+    } catch { setSMsg("Could not save your decision."); }
   }
 
   async function compare() {
@@ -182,6 +202,24 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
                 {comp.report.weTheyDont.length > 0 ? <p><strong>What you show that they don't:</strong> {comp.report.weTheyDont.join("; ")}</p> : null}
               </>
             ) : null}
+          </section>
+          <section className="card">
+            <h3>Sample main picture</h3>
+            <p>A clean main picture made only from your own product photo: the product, cut to its edges, centred on pure white. Nothing is drawn or changed. It is only a sample, and nothing goes to Amazon.</p>
+            <button type="button" onClick={makeSample} disabled={sBusy}>{sBusy ? "Making…" : samples.length ? "Make another sample" : "Make sample"}</button>
+            {sMsg ? <p>{sMsg}</p> : null}
+            {samples.slice(0, 2).map((x) => (
+              <div className="img-card" key={x.id}>
+                {x.data_url ? <img src={x.data_url} alt="Sample main picture" /> : null}
+                <div>
+                  <h4>Sample{x.source_slot ? ` (from picture ${x.source_slot})` : ""}</h4>
+                  <p>{x.note}</p>
+                  <p><span className={`img-badge ${x.status === "APPROVED" ? "good" : x.status === "REJECTED" ? "bad" : "mid"}`}>{x.status === "APPROVED" ? "You approved this" : x.status === "REJECTED" ? "You rejected this" : "Waiting for your decision"}</span></p>
+                  {x.status === "PENDING" ? <p><button type="button" onClick={() => decide(x.id, "APPROVED")}>Approve</button>{" "}<button type="button" onClick={() => decide(x.id, "REJECTED")}>Reject</button></p> : null}
+                  {x.status === "APPROVED" ? <p className="img-small">Approved is only a note for now. To use it, download it and upload it in Seller Central yourself. Live upload stays OFF.</p> : null}
+                </div>
+              </div>
+            ))}
           </section>
           <p className="img-small">AI spent today on images: about ₹{spentInr} of ₹100.</p>
         </>
