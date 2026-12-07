@@ -1385,7 +1385,7 @@ function App() {
             </div>
           )}
           {activePage === "Content" && <ContentPage go={(page) => setTechnicalTab(page)} />}
-          {activePage === "Images" && <ImagesPage />}
+          {activePage === "Images" && <ImagesPage go={(page) => setTechnicalTab(page)} />}
           {activePage === "Social Content Calendar" && <SocialContentCalendarPage />}
           {activePage === "Engine Command Center" && <EngineCommandCenterPage />}
           {activePage === "Approval Execution" && <ApprovalExecutionPage setActiveTab={setTechnicalTab} />}

@@ -1,12 +1,15 @@
 import "./money.css";
 import { useEffect, useState } from "react";
-import { getJson, postJson } from "./api";
+import { getJson, postJson, competitorBenchmarkApi } from "./api";
 
 type Ex = { width: number; height: number; whiteBorderPct: number; productFillPct: number; meanBrightness: number; sharpness: number; notes: string[] };
 type Ai = { slot: number; type: string; score: number; good: string; change: string; why: string };
 type Img = { slot: number; url: string; exact: Ex | null; ai: Ai | null };
 type Audit = { sku: string; name: string; aiStatus: string; summary: { missing: string[]; summary: string } | null; images: Img[]; spentTodayUsd: number };
 type Plan = { sku: string; name: string };
+type CStatus = { state: "NO_RUN" | "WAITING_FOR_APPROVAL" | "NO_DATA" | "READY"; approved: number; competitors: Array<{ asin: string; title: string; rank: number | null; reviews: number | null; price: number | null; pictures: number }> };
+type CReport = { gaps: Array<{ gap: string; seenIn: string; why: string }>; weTheyDont: string[]; summary: string };
+type CReply = { status: CStatus; report: CReport | null; aiStatus: string | null };
 
 const TYPE_WORDS: Record<string, string> = { MAIN: "Main picture", LIFESTYLE: "In use at home", INFOGRAPHIC: "Features", CLOSE_UP: "Close-up", SIZE_OR_SCALE: "Size", PACK_OR_SET: "What is in the box", ANGLE: "Another angle", OTHER: "Other" };
 const lamp = (s: number) => (s >= 4 ? "good" : s >= 3 ? "mid" : "bad");
@@ -19,7 +22,10 @@ function aiMessage(s: string): string {
   return "The AI part could not run right now, so only the simple checks are shown.";
 }
 
-export function ImagesPage() {
+export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") => void }) {
+  const [comp, setComp] = useState<CReply | null>(null);
+  const [cBusy, setCBusy] = useState(false);
+  const [cMsg, setCMsg] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sku, setSku] = useState("");
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -35,7 +41,8 @@ export function ImagesPage() {
   useEffect(() => {
     if (!sku) return;
     let live = true;
-    setLoading(true); setAudit(null); setOpen(null); setErr("");
+    setLoading(true); setAudit(null); setOpen(null); setErr(""); setComp(null); setCMsg("");
+    getJson<CReply>(`/api/image-studio/competitors?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setComp(r); }).catch(() => undefined);
     getJson<{ audit: Audit | null }>(`/api/image-studio/audit?sku=${encodeURIComponent(sku)}`)
       .then((r) => { if (live) setAudit(r.audit); })
       .catch(() => { if (live) setErr("Could not load the saved check."); })
@@ -48,6 +55,28 @@ export function ImagesPage() {
     try { const r = await postJson<{ audit: Audit }>("/api/image-studio/audit", { sku }); setAudit(r.audit); }
     catch { setErr("The check did not finish. Please try again."); }
     setBusy(false);
+  }
+
+  async function compare() {
+    setCBusy(true); setCMsg("");
+    try {
+      const r = await postJson<CReply & { needsOwnCheck?: boolean }>("/api/image-studio/competitors", { sku });
+      setComp(r);
+      if (r.needsOwnCheck) setCMsg("Press “Check images” for our own pictures first.");
+      else if (r.aiStatus === "DAILY_LIMIT_REACHED") setCMsg("Today's ₹100 AI limit is used up. Try again tomorrow.");
+      else if (r.aiStatus && r.aiStatus !== "OK") setCMsg("The comparison could not run right now. Please try again.");
+    } catch { setCMsg("The comparison did not finish. Please try again."); }
+    setCBusy(false);
+  }
+  async function findCompetitors() {
+    setCBusy(true); setCMsg("");
+    try {
+      await competitorBenchmarkApi.createRun("default", [sku]);
+      setCMsg("Competitors found. Open Competitor Benchmark, tick the ones that really compete with you, and approve them. Then come back here.");
+      const r = await getJson<CReply>(`/api/image-studio/competitors?sku=${encodeURIComponent(sku)}`);
+      setComp(r);
+    } catch { setCMsg("Could not look for competitors right now."); }
+    setCBusy(false);
   }
 
   const imgs = audit?.images ?? [];
@@ -117,6 +146,41 @@ export function ImagesPage() {
                   {details && cur.exact ? <p className="img-small">{cur.exact.width}×{cur.exact.height} px · white edge {cur.exact.whiteBorderPct}% · product fills {cur.exact.productFillPct}% · brightness {cur.exact.meanBrightness} · sharpness {cur.exact.sharpness}</p> : null}
                 </div>
               </div>
+            ) : null}
+          </section>
+          <section className="card">
+            <h3>Compared with better sellers</h3>
+            {!comp ? <p>Loading…</p> : comp.status.state === "NO_RUN" ? (
+              <>
+                <p>No competitors found yet for this product. I can look for them. You then approve which ones are real competitors.</p>
+                <button type="button" onClick={findCompetitors} disabled={cBusy}>{cBusy ? "Looking…" : "Find competitors"}</button>
+              </>
+            ) : comp.status.state === "WAITING_FOR_APPROVAL" ? (
+              <>
+                <p>Competitors were found but none is approved yet. Approve the real ones first.</p>
+                {go ? <button type="button" onClick={() => go("Competitor Benchmark Tool")}>Open Competitor Benchmark</button> : null}
+              </>
+            ) : comp.status.state === "NO_DATA" ? (
+              <>
+                <p>{comp.status.approved} competitor{comp.status.approved === 1 ? "" : "s"} approved, but their pictures are not loaded yet. Run the comparison step in Competitor Benchmark.</p>
+                {go ? <button type="button" onClick={() => go("Competitor Benchmark Tool")}>Open Competitor Benchmark</button> : null}
+              </>
+            ) : (
+              <>
+                <p>Comparing with your {comp.status.competitors.length} best-ranked approved competitor{comp.status.competitors.length === 1 ? "" : "s"}:</p>
+                <ul>{comp.status.competitors.map((c) => <li key={c.asin}>{c.title}{c.rank ? ` · rank ${c.rank.toLocaleString("en-IN")}` : ""}{c.reviews ? ` · ${c.reviews.toLocaleString("en-IN")} reviews` : ""}{c.price ? ` · ₹${c.price}` : ""}</li>)}</ul>
+                <button type="button" onClick={compare} disabled={cBusy}>{cBusy ? "Comparing… (about 1 minute)" : comp.report ? "Compare again" : "Compare pictures"}</button>
+              </>
+            )}
+            {cMsg ? <p>{cMsg}</p> : null}
+            {comp?.report ? (
+              <>
+                <p><strong>{comp.report.summary}</strong></p>
+                {comp.report.gaps.length > 0 ? (
+                  <ol className="img-gaps">{comp.report.gaps.map((g) => <li key={g.gap}><strong>{g.gap}</strong> <span className="img-small">({g.seenIn})</span><br />Why buyers care: {g.why}</li>)}</ol>
+                ) : null}
+                {comp.report.weTheyDont.length > 0 ? <p><strong>What you show that they don't:</strong> {comp.report.weTheyDont.join("; ")}</p> : null}
+              </>
             ) : null}
           </section>
           <p className="img-small">AI spent today on images: about ₹{spentInr} of ₹100.</p>
