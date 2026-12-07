@@ -1,0 +1,127 @@
+import "./money.css";
+import { useEffect, useState } from "react";
+import { getJson, postJson } from "./api";
+
+type Ex = { width: number; height: number; whiteBorderPct: number; productFillPct: number; meanBrightness: number; sharpness: number; notes: string[] };
+type Ai = { slot: number; type: string; score: number; good: string; change: string; why: string };
+type Img = { slot: number; url: string; exact: Ex | null; ai: Ai | null };
+type Audit = { sku: string; name: string; aiStatus: string; summary: { missing: string[]; summary: string } | null; images: Img[]; spentTodayUsd: number };
+type Plan = { sku: string; name: string };
+
+const TYPE_WORDS: Record<string, string> = { MAIN: "Main picture", LIFESTYLE: "In use at home", INFOGRAPHIC: "Features", CLOSE_UP: "Close-up", SIZE_OR_SCALE: "Size", PACK_OR_SET: "What is in the box", ANGLE: "Another angle", OTHER: "Other" };
+const lamp = (s: number) => (s >= 4 ? "good" : s >= 3 ? "mid" : "bad");
+const lampText = (s: number) => (s >= 4 ? "Good" : s >= 3 ? "Could be better" : "Fix this");
+const INR = 87;
+
+function aiMessage(s: string): string {
+  if (s === "OK") return "";
+  if (s === "DAILY_LIMIT_REACHED") return "Today's ₹100 AI limit is used up. The simple checks below still work. Try again tomorrow.";
+  return "The AI part could not run right now, so only the simple checks are shown.";
+}
+
+export function ImagesPage() {
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [sku, setSku] = useState("");
+  const [audit, setAudit] = useState<Audit | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
+  const [details, setDetails] = useState(false);
+
+  useEffect(() => {
+    getJson<{ plans: Plan[] }>("/api/money/recovery?brand=BOTH").then((r) => { setPlans(r.plans); if (r.plans[0]) setSku(r.plans[0].sku); }).catch(() => setErr("Could not load your products."));
+  }, []);
+  useEffect(() => {
+    if (!sku) return;
+    let live = true;
+    setLoading(true); setAudit(null); setOpen(null); setErr("");
+    getJson<{ audit: Audit | null }>(`/api/image-studio/audit?sku=${encodeURIComponent(sku)}`)
+      .then((r) => { if (live) setAudit(r.audit); })
+      .catch(() => { if (live) setErr("Could not load the saved check."); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [sku]);
+
+  async function run() {
+    setBusy(true); setErr("");
+    try { const r = await postJson<{ audit: Audit }>("/api/image-studio/audit", { sku }); setAudit(r.audit); }
+    catch { setErr("The check did not finish. Please try again."); }
+    setBusy(false);
+  }
+
+  const imgs = audit?.images ?? [];
+  const fixFirst = imgs.filter((i) => i.ai && i.ai.score <= 2).sort((a, b) => (a.ai!.score - b.ai!.score)).slice(0, 3);
+  const cur = imgs.find((i) => i.slot === open) ?? null;
+  const spentInr = audit ? Math.round(audit.spentTodayUsd * INR * 10) / 10 : 0;
+
+  return (
+    <div className="page">
+      <header className="page-header">
+        <h2>Images</h2>
+        <p>See what is good and what to change in each picture of a product. Nothing here changes Amazon.</p>
+      </header>
+      <section className="card">
+        <label className="img-pick">Product{" "}
+          <select value={sku} onChange={(e) => setSku(e.target.value)}>
+            {plans.map((p) => <option key={p.sku} value={p.sku}>{(p.name || p.sku).slice(0, 70)}</option>)}
+          </select>
+        </label>{" "}
+        <button type="button" onClick={run} disabled={busy || !sku}>{busy ? "Checking… (about 1 minute)" : audit ? "Check again" : "Check images"}</button>
+        {err ? <p className="img-err">{err}</p> : null}
+      </section>
+
+      {loading ? <p>Loading…</p> : !audit ? (sku ? <section className="card"><p>No check yet for this product. Press “Check images”.</p></section> : null) : (
+        <>
+          {aiMessage(audit.aiStatus) ? <section className="card"><p>{aiMessage(audit.aiStatus)}</p></section> : null}
+          {audit.summary ? (
+            <section className="card">
+              <h3>The short answer</h3>
+              <p>{audit.summary.summary}</p>
+              {fixFirst.length > 0 ? <p><strong>Fix first:</strong> {fixFirst.map((i) => `picture ${i.slot}`).join(", ")}</p> : null}
+              {audit.summary.missing.length > 0 ? (
+                <>
+                  <p><strong>Pictures you are missing:</strong></p>
+                  <ul>{audit.summary.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+                </>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section className="card">
+            <h3>Your {imgs.length} pictures <small>(tap one)</small></h3>
+            <div className="img-strip">
+              {imgs.map((i) => (
+                <button type="button" key={i.slot} className={`img-thumb ${open === i.slot ? "sel" : ""}`} onClick={() => setOpen(open === i.slot ? null : i.slot)}>
+                  <img src={i.url} alt={`Picture ${i.slot}`} loading="lazy" />
+                  <span className={`img-badge ${i.ai ? lamp(i.ai.score) : "none"}`}>{i.ai ? `${i.ai.score}/5` : "–"}</span>
+                  <span className="img-slot">{i.slot}</span>
+                </button>
+              ))}
+            </div>
+            {cur ? (
+              <div className="img-card">
+                <img src={cur.url} alt={`Picture ${cur.slot}`} />
+                <div>
+                  <h4>Picture {cur.slot}{cur.ai ? ` · ${TYPE_WORDS[cur.ai.type] ?? "Other"}` : ""}</h4>
+                  {cur.ai ? (
+                    <>
+                      <p><span className={`img-badge ${lamp(cur.ai.score)}`}>{lampText(cur.ai.score)}</span></p>
+                      <p><strong>Good:</strong> {cur.ai.good}</p>
+                      <p><strong>Change:</strong> {cur.ai.change}</p>
+                      <p><strong>Why buyers care:</strong> {cur.ai.why}</p>
+                    </>
+                  ) : <p>The AI opinion is not available for this picture.</p>}
+                  {cur.exact && cur.exact.notes.length > 0 ? <ul className="img-notes">{cur.exact.notes.map((n) => <li key={n}>{n}</li>)}</ul> : <p className="img-okline">Size and sharpness look fine.</p>}
+                  <button type="button" className="img-link" onClick={() => setDetails(!details)}>{details ? "Hide details" : "Details"}</button>
+                  {details && cur.exact ? <p className="img-small">{cur.exact.width}×{cur.exact.height} px · white edge {cur.exact.whiteBorderPct}% · product fills {cur.exact.productFillPct}% · brightness {cur.exact.meanBrightness} · sharpness {cur.exact.sharpness}</p> : null}
+                </div>
+              </div>
+            ) : null}
+          </section>
+          <p className="img-small">AI spent today on images: about ₹{spentInr} of ₹100.</p>
+        </>
+      )}
+    </div>
+  );
+}
