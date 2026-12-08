@@ -23,7 +23,7 @@ function aiMessage(s: string): string {
   return "The AI part could not run right now, so only the simple checks are shown.";
 }
 
-export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") => void }) {
+export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Competitor Benchmark Tool") => void; forcedSku?: string; onCompetitors?: () => void }) {
   const [comp, setComp] = useState<CReply | null>(null);
   const [cBusy, setCBusy] = useState(false);
   const [cMsg, setCMsg] = useState("");
@@ -41,8 +41,9 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
   const [details, setDetails] = useState(false);
 
   useEffect(() => {
+    if (forcedSku !== undefined) { setSku(forcedSku); return; }
     getJson<{ products: Plan[] }>("/api/image-studio/products").then((r) => { setPlans(r.products); if (r.products[0]) setSku(r.products[0].sku); }).catch(() => setErr("Could not load your products."));
-  }, []);
+  }, [forcedSku]);
   useEffect(() => {
     if (!sku) return;
     let live = true;
@@ -108,17 +109,18 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
 
   return (
     <div className="page">
+      {forcedSku === undefined ? (
       <header className="page-header">
         <h2>Images</h2>
         <p>See what is good and what to change in each picture of a product. Nothing here changes Amazon.</p>
-      </header>
+      </header>) : null}
       <section className="card">
-        <p><input type="search" placeholder="Search your products, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} className="img-search" /></p>
-        <label className="img-pick">Product ({shown.length} of {plans.length}){" "}
+        {forcedSku === undefined ? <p><input type="search" placeholder="Search your products, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} className="img-search" /></p> : null}
+        {forcedSku === undefined ? <label className="img-pick">Product ({shown.length} of {plans.length}){" "}
           <select value={sku} onChange={(e) => setSku(e.target.value)}>
             {shown.map((p) => <option key={p.sku} value={p.sku}>{p.checked ? "✓ " : ""}{(p.name || p.sku).slice(0, 70)}</option>)}
           </select>
-        </label>{" "}
+        </label> : null}{" "}
         <button type="button" onClick={run} disabled={busy || !sku}>{busy ? "Checking… (about 1 minute)" : audit ? "Check again" : "Check images"}</button>
         {err ? <p className="img-err">{err}</p> : null}
       </section>
@@ -181,12 +183,12 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
             ) : comp.status.state === "WAITING_FOR_APPROVAL" ? (
               <>
                 <p>Competitors were found but none is approved yet. Approve the real ones first.</p>
-                {go ? <button type="button" onClick={() => go("Competitor Benchmark Tool")}>Open Competitor Benchmark</button> : null}
+                {go || onCompetitors ? <button type="button" onClick={() => (onCompetitors ? onCompetitors() : go?.("Competitor Benchmark Tool"))}>Open Competitors</button> : null}
               </>
             ) : comp.status.state === "NO_DATA" ? (
               <>
                 <p>{comp.status.approved} competitor{comp.status.approved === 1 ? "" : "s"} approved, but their pictures are not loaded yet. Run the comparison step in Competitor Benchmark.</p>
-                {go ? <button type="button" onClick={() => go("Competitor Benchmark Tool")}>Open Competitor Benchmark</button> : null}
+                {go || onCompetitors ? <button type="button" onClick={() => (onCompetitors ? onCompetitors() : go?.("Competitor Benchmark Tool"))}>Open Competitors</button> : null}
               </>
             ) : (
               <>
