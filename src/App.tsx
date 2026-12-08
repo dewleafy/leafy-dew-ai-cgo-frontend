@@ -4,6 +4,7 @@ import { RecoveryCard } from "./RecoveryCard";
 import { SafetyCard } from "./SafetyCard";
 import { ContentPage } from "./ContentPage";
 import { ImagesPage } from "./ImagesPage";
+import { ListingsPage } from "./ListingsPage";
 import { SocialMediaPage } from "./SocialMediaPage";
 import { MoneyPage, type MoneyResponse } from "./MoneyPage";
 import { useBrand, BRANDS, brandLabel } from "./brand";
@@ -182,6 +183,7 @@ const technicalTabs = [
   "Money",
   "Content",
   "Images",
+  "Listings",
   "Social Content Calendar",
   // "Approval Center" removed as its own tab 2026-10-16 -- it's now a section rendered inside
   // "Competitor Benchmark Tool" (see CompetitorBenchmarkToolPage). Every former
@@ -1128,6 +1130,7 @@ const essentialNavItems: NavItem[] = [
   // 2026-10-16, per founder request: it's now rendered as a section inside the Competitor
   // Benchmark Tool page (see CompetitorBenchmarkToolPage's own return, bottom section) rather
   // than behind a separate tab. This essential-nav slot now points there instead.
+  { label: "Listings", page: "Listings", note: "One place for a product: health, competitors, pictures and text drafts" },
   { label: "Competitor Benchmark Tool", page: "Competitor Benchmark Tool", note: "Benchmark competitors, review listing drafts, and decide on pending approvals" },
   { label: "Listing Drafts", page: "Listing Drafts", note: "AI-written title, bullet, and description drafts" },
   { label: "Sales & Ads", page: "Sales & Ads", note: "Real sales and ad performance" },
@@ -1385,6 +1388,12 @@ function App() {
             </div>
           )}
           {activePage === "Content" && <ContentPage go={(page) => setTechnicalTab(page)} />}
+          {activePage === "Listings" && (
+            <ListingsPage
+              renderCompetitors={() => <CompetitorBenchmarkToolPage onOpenListingDraftsForSku={openListingDraftsForSku} />}
+              renderDrafts={(sku) => <ListingDraftsPage setActiveTab={setTechnicalTab} initialSkuFilter={sku} onConsumeInitialSkuFilter={() => undefined} />}
+            />
+          )}
           {activePage === "Images" && <ImagesPage go={(page) => setTechnicalTab(page)} />}
           {activePage === "Social Content Calendar" && <SocialContentCalendarPage />}
           {activePage === "Engine Command Center" && <EngineCommandCenterPage />}

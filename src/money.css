@@ -108,3 +108,8 @@
 .img-small { font-size: 12px; color: #666; }
 .img-gaps li { margin-bottom: 10px; }
 .img-search { width: 100%; max-width: 420px; padding: 8px; }
+.health-list { list-style: none; padding: 0; }
+.health-list li { margin: 8px 0; }
+.listing-steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.listing-steps button { padding: 8px 14px; border: 1px solid #cfd8d2; border-radius: 18px; background: #fff; cursor: pointer; }
+.listing-steps button.on { background: #1b6e3a; color: #fff; border-color: #1b6e3a; }
