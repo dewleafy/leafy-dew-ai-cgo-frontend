@@ -6,7 +6,7 @@ type Ex = { width: number; height: number; whiteBorderPct: number; productFillPc
 type Ai = { slot: number; type: string; score: number; good: string; change: string; why: string };
 type Img = { slot: number; url: string; exact: Ex | null; ai: Ai | null };
 type Audit = { sku: string; name: string; aiStatus: string; summary: { missing: string[]; summary: string } | null; images: Img[]; spentTodayUsd: number };
-type Plan = { sku: string; name: string };
+type Plan = { sku: string; name: string; pictures?: number; checked?: boolean };
 type CStatus = { state: "NO_RUN" | "WAITING_FOR_APPROVAL" | "NO_DATA" | "READY"; approved: number; competitors: Array<{ asin: string; title: string; rank: number | null; reviews: number | null; price: number | null; pictures: number }> };
 type CReport = { gaps: Array<{ gap: string; seenIn: string; why: string }>; weTheyDont: string[]; summary: string };
 type Sample = { id: string; status: string; note: string | null; data_url?: string; source_slot: number | null };
@@ -32,6 +32,7 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
   const [sMsg, setSMsg] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sku, setSku] = useState("");
+  const [find, setFind] = useState("");
   const [audit, setAudit] = useState<Audit | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,7 +41,7 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
   const [details, setDetails] = useState(false);
 
   useEffect(() => {
-    getJson<{ plans: Plan[] }>("/api/money/recovery?brand=BOTH").then((r) => { setPlans(r.plans); if (r.plans[0]) setSku(r.plans[0].sku); }).catch(() => setErr("Could not load your products."));
+    getJson<{ products: Plan[] }>("/api/image-studio/products").then((r) => { setPlans(r.products); if (r.products[0]) setSku(r.products[0].sku); }).catch(() => setErr("Could not load your products."));
   }, []);
   useEffect(() => {
     if (!sku) return;
@@ -99,6 +100,7 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
     setCBusy(false);
   }
 
+  const shown = plans.filter((p) => !find.trim() || (p.name || p.sku).toLowerCase().includes(find.trim().toLowerCase()) || p.sku === sku);
   const imgs = audit?.images ?? [];
   const fixFirst = imgs.filter((i) => i.ai && i.ai.score <= 2).sort((a, b) => (a.ai!.score - b.ai!.score)).slice(0, 3);
   const cur = imgs.find((i) => i.slot === open) ?? null;
@@ -111,9 +113,10 @@ export function ImagesPage({ go }: { go?: (page: "Competitor Benchmark Tool") =>
         <p>See what is good and what to change in each picture of a product. Nothing here changes Amazon.</p>
       </header>
       <section className="card">
-        <label className="img-pick">Product{" "}
+        <p><input type="search" placeholder="Search your products, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} className="img-search" /></p>
+        <label className="img-pick">Product ({shown.length} of {plans.length}){" "}
           <select value={sku} onChange={(e) => setSku(e.target.value)}>
-            {plans.map((p) => <option key={p.sku} value={p.sku}>{(p.name || p.sku).slice(0, 70)}</option>)}
+            {shown.map((p) => <option key={p.sku} value={p.sku}>{p.checked ? "✓ " : ""}{(p.name || p.sku).slice(0, 70)}</option>)}
           </select>
         </label>{" "}
         <button type="button" onClick={run} disabled={busy || !sku}>{busy ? "Checking… (about 1 minute)" : audit ? "Check again" : "Check images"}</button>
