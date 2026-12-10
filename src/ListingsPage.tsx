@@ -5,7 +5,6 @@ import { ImagesPage } from "./ImagesPage";
 
 type Product = { sku: string; name: string; pictures: number; checked: boolean };
 type Health = { completeness: number | null; errors: number | null; pictures: number | null; stock: number | null; price: number | null; inRecovery: boolean };
-type Step = "competitors" | "pictures" | "text";
 
 function fixes(h: Health): Array<{ level: "bad" | "mid" | "good"; text: string }> {
   const out: Array<{ level: "bad" | "mid" | "good"; text: string }> = [];
@@ -18,20 +17,19 @@ function fixes(h: Health): Array<{ level: "bad" | "mid" | "good"; text: string }
   return out;
 }
 
-export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompetitors: () => ReactNode; renderDrafts: (sku: string) => ReactNode }) {
+export function ListingsPage({ openCompetitors, renderDrafts }: { openCompetitors: () => void; renderDrafts: (sku: string) => ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [sku, setSku] = useState("");
   const [find, setFind] = useState("");
-  const [step, setStep] = useState<Step>("pictures");
   const [health, setHealth] = useState<Health | null>(null);
 
   useEffect(() => {
-    getJson<{ products: Product[] }>("/api/image-studio/products").then((r) => { setProducts(r.products); if (r.products[0]) setSku(r.products[0].sku); }).catch(() => undefined);
+    getJson<{ products: Product[] }>("/api/image-studio/products").then((r) => { setProducts(r.products); }).catch(() => undefined);
   }, []);
   useEffect(() => {
+    setHealth(null);
     if (!sku) return;
     let live = true;
-    setHealth(null);
     getJson<{ health: Health }>(`/api/image-studio/health?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setHealth(r.health); }).catch(() => undefined);
     return () => { live = false; };
   }, [sku]);
@@ -46,12 +44,15 @@ export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompet
         <p>Everything about one product's listing in one place: health, competitors, pictures and text. Nothing here changes Amazon.</p>
       </header>
       <section className="card">
-        <p><input type="search" className="img-search" placeholder="Search your products, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} /></p>
-        <label className="img-pick">Product ({shown.length} of {products.length}){" "}
-          <select value={sku} onChange={(e) => setSku(e.target.value)}>
-            {shown.map((p) => <option key={p.sku} value={p.sku}>{p.checked ? "✓ " : ""}{p.name.slice(0, 70)}</option>)}
-          </select>
-        </label>
+        <div className="listing-pick">
+          <label className="img-pick">Article ({shown.length} of {products.length}){" "}
+            <select value={sku} onChange={(e) => setSku(e.target.value)}>
+              <option value="">Choose an article…</option>
+              {shown.map((p) => <option key={p.sku} value={p.sku}>{p.checked ? "✓ " : ""}{p.name.slice(0, 70)}</option>)}
+            </select>
+          </label>
+          <input type="search" className="img-search" placeholder="Search articles, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} />
+        </div>
       </section>
 
       {sku ? (
@@ -69,15 +70,15 @@ export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompet
         </section>
       ) : null}
 
-      <div className="listing-steps">
-        <button type="button" className={step === "competitors" ? "on" : ""} onClick={() => setStep("competitors")}>1. Competitors</button>
-        <button type="button" className={step === "pictures" ? "on" : ""} onClick={() => setStep("pictures")}>2. Pictures</button>
-        <button type="button" className={step === "text" ? "on" : ""} onClick={() => setStep("text")}>3. Text drafts</button>
-      </div>
-
-      {step === "competitors" ? <div>{renderCompetitors()}</div> : null}
-      {step === "pictures" && sku ? <ImagesPage forcedSku={sku} onCompetitors={() => setStep("competitors")} /> : null}
-      {step === "text" && sku ? <div key={sku}>{renderDrafts(sku)}</div> : null}
+      {sku ? (
+        <>
+          <ImagesPage forcedSku={sku} onCompetitors={openCompetitors} />
+          <section className="card">
+            <h3>Text drafts</h3>
+            <div key={sku}>{renderDrafts(sku)}</div>
+          </section>
+        </>
+      ) : <p className="img-small">Choose an article above. Competitors, pictures and text drafts will load by themselves.</p>}
     </div>
   );
 }

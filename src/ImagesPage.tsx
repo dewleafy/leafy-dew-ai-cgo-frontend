@@ -1,5 +1,5 @@
 import "./money.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getJson, postJson, competitorBenchmarkApi } from "./api";
 
 type Ex = { width: number; height: number; whiteBorderPct: number; productFillPct: number; meanBrightness: number; sharpness: number; notes: string[] };
@@ -33,6 +33,8 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sku, setSku] = useState("");
   const [find, setFind] = useState("");
+  const [samplesLoaded, setSamplesLoaded] = useState(false);
+  const tried = useRef<Set<string>>(new Set());
   const [audit, setAudit] = useState<Audit | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -47,8 +49,8 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
   useEffect(() => {
     if (!sku) return;
     let live = true;
-    setLoading(true); setAudit(null); setOpen(null); setErr(""); setComp(null); setCMsg(""); setSamples([]); setSMsg("");
-    getJson<{ samples: Sample[] }>(`/api/image-studio/samples?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setSamples(r.samples); }).catch(() => undefined);
+    setLoading(true); setAudit(null); setOpen(null); setErr(""); setComp(null); setCMsg(""); setSamples([]); setSMsg(""); setSamplesLoaded(false);
+    getJson<{ samples: Sample[] }>(`/api/image-studio/samples?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) { setSamples(r.samples); setSamplesLoaded(true); } }).catch(() => undefined);
     getJson<CReply>(`/api/image-studio/competitors?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setComp(r); }).catch(() => undefined);
     getJson<{ audit: Audit | null }>(`/api/image-studio/audit?sku=${encodeURIComponent(sku)}`)
       .then((r) => { if (live) setAudit(r.audit); })
@@ -94,18 +96,67 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
     setCBusy(true); setCMsg("");
     try {
       await competitorBenchmarkApi.createRun("default", [sku]);
-      setCMsg("Competitors found. Open Competitor Benchmark, tick the ones that really compete with you, and approve them. Then come back here.");
+      setCMsg("Competitors found. Open Competitors, tick the ones that really compete with you and approve them. Then this page compares pictures by itself.");
       const r = await getJson<CReply>(`/api/image-studio/competitors?sku=${encodeURIComponent(sku)}`);
       setComp(r);
     } catch { setCMsg("Could not look for competitors right now."); }
     setCBusy(false);
   }
 
+  // In the Listings page everything starts by itself once an article is chosen (saved results are shown, only missing steps run).
+  useEffect(() => {
+    if (forcedSku === undefined || !sku) return;
+    const once = (k: string) => { const key = `${k}:${sku}`; if (tried.current.has(key)) return false; tried.current.add(key); return true; };
+    if (!loading && !audit && !busy && once("audit")) { void run(); return; }
+    if (comp && comp.status.state === "NO_RUN" && !cBusy && once("find")) { void findCompetitors(); return; }
+    if (comp && comp.status.state === "READY" && !comp.report && audit?.summary && !cBusy && once("compare")) { void compare(); return; }
+    if (samplesLoaded && samples.length === 0 && audit && !sBusy && once("sample")) { void makeSample(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forcedSku, sku, loading, audit, busy, comp, cBusy, samplesLoaded, samples.length, sBusy]);
+
   const shown = plans.filter((p) => !find.trim() || (p.name || p.sku).toLowerCase().includes(find.trim().toLowerCase()) || p.sku === sku);
   const imgs = audit?.images ?? [];
   const fixFirst = imgs.filter((i) => i.ai && i.ai.score <= 2).sort((a, b) => (a.ai!.score - b.ai!.score)).slice(0, 3);
   const cur = imgs.find((i) => i.slot === open) ?? null;
   const spentInr = audit ? Math.round(audit.spentTodayUsd * INR * 10) / 10 : 0;
+
+  const compSection = (
+          <section className="card">
+            <h3>Compared with better sellers</h3>
+            {!comp ? <p>Loading…</p> : comp.status.state === "NO_RUN" ? (
+              <>
+                <p>No competitors found yet. {forcedSku !== undefined ? "Looking for them…" : "I can look for them. You then approve which ones are real competitors."}</p>
+                <button type="button" onClick={findCompetitors} disabled={cBusy}>{cBusy ? "Looking…" : "Find competitors"}</button>
+              </>
+            ) : comp.status.state === "WAITING_FOR_APPROVAL" ? (
+              <>
+                <p>Competitors were found but none is approved yet. Approve the real ones first.</p>
+                {go || onCompetitors ? <button type="button" onClick={() => (onCompetitors ? onCompetitors() : go?.("Competitor Benchmark Tool"))}>Open Competitors</button> : null}
+              </>
+            ) : comp.status.state === "NO_DATA" ? (
+              <>
+                <p>{comp.status.approved} competitor{comp.status.approved === 1 ? "" : "s"} approved, but their pictures are not loaded yet. Run the comparison step in Competitor Benchmark.</p>
+                {go || onCompetitors ? <button type="button" onClick={() => (onCompetitors ? onCompetitors() : go?.("Competitor Benchmark Tool"))}>Open Competitors</button> : null}
+              </>
+            ) : (
+              <>
+                <p>Comparing with your {comp.status.competitors.length} best-ranked approved competitor{comp.status.competitors.length === 1 ? "" : "s"}:</p>
+                <ul>{comp.status.competitors.map((c) => <li key={c.asin}>{c.title}{c.rank ? ` · rank ${c.rank.toLocaleString("en-IN")}` : ""}{c.reviews ? ` · ${c.reviews.toLocaleString("en-IN")} reviews` : ""}{c.price ? ` · ₹${c.price}` : ""}</li>)}</ul>
+                <button type="button" onClick={compare} disabled={cBusy}>{cBusy ? "Comparing… (about 1 minute)" : comp.report ? "Compare again" : "Compare pictures"}</button>
+              </>
+            )}
+            {cMsg ? <p>{cMsg}</p> : null}
+            {comp?.report ? (
+              <>
+                <p><strong>{comp.report.summary}</strong></p>
+                {comp.report.gaps.length > 0 ? (
+                  <ol className="img-gaps">{comp.report.gaps.map((g) => <li key={g.gap}><strong>{g.gap}</strong> <span className="img-small">({g.seenIn})</span><br />Why buyers care: {g.why}</li>)}</ol>
+                ) : null}
+                {comp.report.weTheyDont.length > 0 ? <p><strong>What you show that they don't:</strong> {comp.report.weTheyDont.join("; ")}</p> : null}
+              </>
+            ) : null}
+          </section>
+  );
 
   return (
     <div className="page">
@@ -114,7 +165,9 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
         <h2>Images</h2>
         <p>See what is good and what to change in each picture of a product. Nothing here changes Amazon.</p>
       </header>) : null}
+      {forcedSku !== undefined && sku ? compSection : null}
       <section className="card">
+        {forcedSku !== undefined ? <h3>Pictures</h3> : null}
         {forcedSku === undefined ? <p><input type="search" placeholder="Search your products, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} className="img-search" /></p> : null}
         {forcedSku === undefined ? <label className="img-pick">Product ({shown.length} of {plans.length}){" "}
           <select value={sku} onChange={(e) => setSku(e.target.value)}>
@@ -173,41 +226,7 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
               </div>
             ) : null}
           </section>
-          <section className="card">
-            <h3>Compared with better sellers</h3>
-            {!comp ? <p>Loading…</p> : comp.status.state === "NO_RUN" ? (
-              <>
-                <p>No competitors found yet for this product. I can look for them. You then approve which ones are real competitors.</p>
-                <button type="button" onClick={findCompetitors} disabled={cBusy}>{cBusy ? "Looking…" : "Find competitors"}</button>
-              </>
-            ) : comp.status.state === "WAITING_FOR_APPROVAL" ? (
-              <>
-                <p>Competitors were found but none is approved yet. Approve the real ones first.</p>
-                {go || onCompetitors ? <button type="button" onClick={() => (onCompetitors ? onCompetitors() : go?.("Competitor Benchmark Tool"))}>Open Competitors</button> : null}
-              </>
-            ) : comp.status.state === "NO_DATA" ? (
-              <>
-                <p>{comp.status.approved} competitor{comp.status.approved === 1 ? "" : "s"} approved, but their pictures are not loaded yet. Run the comparison step in Competitor Benchmark.</p>
-                {go || onCompetitors ? <button type="button" onClick={() => (onCompetitors ? onCompetitors() : go?.("Competitor Benchmark Tool"))}>Open Competitors</button> : null}
-              </>
-            ) : (
-              <>
-                <p>Comparing with your {comp.status.competitors.length} best-ranked approved competitor{comp.status.competitors.length === 1 ? "" : "s"}:</p>
-                <ul>{comp.status.competitors.map((c) => <li key={c.asin}>{c.title}{c.rank ? ` · rank ${c.rank.toLocaleString("en-IN")}` : ""}{c.reviews ? ` · ${c.reviews.toLocaleString("en-IN")} reviews` : ""}{c.price ? ` · ₹${c.price}` : ""}</li>)}</ul>
-                <button type="button" onClick={compare} disabled={cBusy}>{cBusy ? "Comparing… (about 1 minute)" : comp.report ? "Compare again" : "Compare pictures"}</button>
-              </>
-            )}
-            {cMsg ? <p>{cMsg}</p> : null}
-            {comp?.report ? (
-              <>
-                <p><strong>{comp.report.summary}</strong></p>
-                {comp.report.gaps.length > 0 ? (
-                  <ol className="img-gaps">{comp.report.gaps.map((g) => <li key={g.gap}><strong>{g.gap}</strong> <span className="img-small">({g.seenIn})</span><br />Why buyers care: {g.why}</li>)}</ol>
-                ) : null}
-                {comp.report.weTheyDont.length > 0 ? <p><strong>What you show that they don't:</strong> {comp.report.weTheyDont.join("; ")}</p> : null}
-              </>
-            ) : null}
-          </section>
+          {forcedSku === undefined ? compSection : null}
           <section className="card">
             <h3>Sample main picture</h3>
             <p>A clean main picture made only from your own product photo: the product, cut to its edges, centred on pure white. Nothing is drawn or changed. It is only a sample, and nothing goes to Amazon.</p>

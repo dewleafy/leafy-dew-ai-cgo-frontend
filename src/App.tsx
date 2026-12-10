@@ -1390,7 +1390,7 @@ function App() {
           {activePage === "Content" && <ContentPage go={(page) => setTechnicalTab(page)} />}
           {activePage === "Listings" && (
             <ListingsPage
-              renderCompetitors={() => <CompetitorBenchmarkToolPage onOpenListingDraftsForSku={openListingDraftsForSku} />}
+              openCompetitors={() => setTechnicalTab("Competitor Benchmark Tool")}
               renderDrafts={(sku) => <ListingDraftsPage setActiveTab={setTechnicalTab} initialSkuFilter={sku} onConsumeInitialSkuFilter={() => undefined} />}
             />
           )}
@@ -1778,10 +1778,12 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
     <div className="page founder-page">
       <PageHeader title="Product Catalog" subtitle="Manage products, costs, profit, and listing readiness." />
       <div className="segmented founder-subtabs">
-        {["All Products", "Missing Costs", "Profit Calculator"].map((label) => (
+        {["All Products", "Missing Costs", "Profit Calculator", "Approval Center"].map((label) => (
           <button type="button" key={label} className={subTab === label ? "active" : ""} onClick={() => { setSubTab(label); setPage(1); }}>{label}</button>
         ))}
       </div>
+      {subTab === "Approval Center" ? <ApprovalCenterPage /> : null}
+      {subTab === "Approval Center" ? null : (<>
       <section className="quick-status-strip g8-kpis">
         <FounderMetric label="Products" value={products.length} icon="box" trend="In your catalog" />
         <FounderMetric label="Active" value={products.filter((p) => normalizeState(p.status).includes("ACTIVE")).length} icon="check" trend="Live listings" tone="green" />
@@ -1852,6 +1854,7 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
           </>
         )}
       </Card>
+      </>)}
     </div>
   );
 }
