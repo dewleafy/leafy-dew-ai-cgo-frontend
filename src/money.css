@@ -113,3 +113,5 @@
 .listing-steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 .listing-steps button { padding: 8px 14px; border: 1px solid #cfd8d2; border-radius: 18px; background: #fff; cursor: pointer; }
 .listing-steps button.on { background: #1b6e3a; color: #fff; border-color: #1b6e3a; }
+.listing-pick { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.listing-pick .img-search { margin-left: auto; }
