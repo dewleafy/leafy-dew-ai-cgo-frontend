@@ -1391,7 +1391,7 @@ function App() {
           {activePage === "Listings" && (
             <ListingsPage
               renderCompetitors={(sku, onRunChanged) => <CompetitorBenchmarkToolPage onOpenListingDraftsForSku={openListingDraftsForSku} embedSku={sku} onRunChanged={onRunChanged} />}
-              renderDrafts={(sku) => <ListingDraftsPage setActiveTab={setTechnicalTab} initialSkuFilter={sku} onConsumeInitialSkuFilter={() => undefined} />}
+              renderDrafts={(sku) => <ListingDraftPanel sku={sku} />}
             />
           )}
           {activePage === "Images" && <ImagesPage go={(page) => setTechnicalTab(page)} />}
@@ -1778,12 +1778,13 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
     <div className="page founder-page">
       <PageHeader title="Article Catalog" subtitle="Manage articles, costs, profit, listing readiness and approvals." />
       <div className="segmented founder-subtabs">
-        {["All Products", "Missing Costs", "Profit Calculator", "Approval Center"].map((label) => (
+        {["All Products", "Missing Costs", "Profit Calculator", "Approval Center", "All Drafts"].map((label) => (
           <button type="button" key={label} className={subTab === label ? "active" : ""} onClick={() => { setSubTab(label); setPage(1); }}>{label}</button>
         ))}
       </div>
       {subTab === "Approval Center" ? <ApprovalCenterPage /> : null}
-      {subTab === "Approval Center" ? null : (<>
+      {subTab === "All Drafts" ? <ListingDraftsPage setActiveTab={() => undefined} /> : null}
+      {subTab === "Approval Center" || subTab === "All Drafts" ? null : (<>
       <section className="quick-status-strip g8-kpis">
         <FounderMetric label="Products" value={products.length} icon="box" trend="In your catalog" />
         <FounderMetric label="Active" value={products.filter((p) => normalizeState(p.status).includes("ACTIVE")).length} icon="check" trend="Live listings" tone="green" />
@@ -11031,6 +11032,52 @@ function CompetitorBenchmarkCard({
 // Report-only, start to finish: every call this page makes either reads data or writes to
 // this tool's own competitor_benchmark_* tables. None of it ever reaches Amazon's write APIs
 // or this app's live listing data (product_passports, amazon_sp_listings).
+// Listing draft for one article, all in one place: generate, read, send to approval. Used by the Listings page.
+function ListingDraftPanel({ sku }: { sku: string }) {
+  const [rows, setRows] = useState<ListingDraft[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState("");
+  const [msg, setMsg] = useState("");
+  async function load() {
+    try {
+      const r = await getJson<{ ok: boolean; rows?: ListingDraft[] }>(`/api/listing-drafts/by-sku?sellerId=${SELLER_ID}&sku=${encodeURIComponent(sku)}`);
+      setRows((r.rows ?? []).filter((d) => ["TITLE", "BULLETS", "DESCRIPTION", "BACKEND_KEYWORDS"].includes(String(d.draftType ?? ""))));
+    } catch { setMsg("Could not load the drafts right now."); setRows([]); }
+  }
+  useEffect(() => { setRows(null); setMsg(""); void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [sku]);
+  async function generate() {
+    setBusy(true); setMsg("");
+    try { await postJson(`/api/listing-drafts/generate?sellerId=${SELLER_ID}`, { sku }); await load(); }
+    catch (e) { setMsg(e instanceof Error ? `Could not write a draft: ${e.message}` : "Could not write a draft right now."); }
+    setBusy(false);
+  }
+  async function send(id: string) {
+    setSending(id); setMsg("");
+    try { await postJson(`/api/listing-drafts/${encodeURIComponent(id)}/create-action`, {}); await load(); setMsg("Sent for your approval. Decide it in Articles → Approval Center."); }
+    catch (e) { setMsg(e instanceof Error ? `Could not send for approval: ${e.message}` : "Could not send for approval."); }
+    setSending("");
+  }
+  const label: Record<string, string> = { TITLE: "Title", BULLETS: "Bullet points", DESCRIPTION: "Description", BACKEND_KEYWORDS: "Search keywords" };
+  return (
+    <div>
+      <p className="img-small">The AI writes a title, bullets, description and keywords for this article. You read them here and send the good ones for approval. Nothing goes to Amazon.</p>
+      <p><Button onClick={generate} disabled={busy}>{busy ? "Writing… (about 30 seconds)" : rows && rows.length ? "Write a new draft" : "Write listing draft"}</Button></p>
+      {msg ? <div className="soft-state">{msg}</div> : null}
+      {rows === null ? <p>Loading…</p> : rows.length === 0 ? <p>No draft for this article yet.</p> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {rows.map((d) => (
+            <div key={d.id} className="draft-card">
+              <div className="draft-head"><strong>{label[String(d.draftType)] ?? String(d.draftType)}</strong><StatusBadge value={d.status ?? "DRAFTED"} /></div>
+              <TextDiffBlock current={d.currentValue} proposed={d.proposedValue} reason={d.reason} />
+              <p>{d.actionId ? <span className="img-badge good">Sent for approval</span> : <Button onClick={() => send(d.id)} disabled={sending === d.id}>{sending === d.id ? "Sending…" : "Send for approval"}</Button>}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CompetitorBenchmarkToolPage({
   onOpenListingDraftsForSku,
   embedSku,
@@ -11620,6 +11667,7 @@ function CompetitorBenchmarkToolPage({
                 const relevantDrafts = (draftsForSku ?? []).filter((draft) =>
                   ["TITLE", "BULLETS", "DESCRIPTION", "BACKEND_KEYWORDS"].includes(String(draft.draftType ?? ""))
                 );
+                if (embedSku) return null;
                 return (
                   <div style={{ marginTop: 16 }}>
                     <strong>New listing draft</strong>

@@ -115,3 +115,14 @@
 .listing-steps button.on { background: #1b6e3a; color: #fff; border-color: #1b6e3a; }
 .listing-pick { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .listing-pick .img-search { margin-left: auto; }
+
+.step-card { border-left: 4px solid #1b6e3a; }
+.step-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.step-head.outside { margin: 22px 4px 8px; }
+.step-head h3 { margin: 0; }
+.step-head p { margin: 2px 0 0; }
+.step-num { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: #1b6e3a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+.chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.chip { background: #eef5f0; color: #1f3d2a; border-radius: 16px; padding: 6px 12px; font-size: 13px; }
+.draft-card { border: 1px solid #e3e8e5; border-radius: 10px; padding: 12px; background: #fcfdfc; }
+.draft-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }

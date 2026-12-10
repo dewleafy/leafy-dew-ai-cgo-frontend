@@ -65,7 +65,12 @@ export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompet
               <ul className="health-list">
                 {list.map((f) => <li key={f.text}><span className={`img-badge ${f.level}`}>{f.level === "bad" ? "Fix" : f.level === "mid" ? "Improve" : "OK"}</span> {f.text}</li>)}
               </ul>
-              <p className="img-small">Stock {health.stock ?? "?"} · price {health.price ? `₹${health.price}` : "?"} · {health.pictures ?? "?"} pictures · listing {health.completeness ?? "?"}% complete</p>
+              <div className="chip-row">
+                <span className="chip">Stock <b>{health.stock ?? "?"}</b></span>
+                <span className="chip">Price <b>{health.price ? `₹${health.price}` : "?"}</b></span>
+                <span className="chip">Pictures <b>{health.pictures ?? "?"}</b></span>
+                <span className="chip">Listing complete <b>{health.completeness ?? "?"}%</b></span>
+              </div>
             </>
           )}
         </section>
@@ -73,13 +78,14 @@ export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompet
 
       {sku ? (
         <>
-          <section className="card">
-            <h3>Competitors</h3>
+          <section className="card step-card">
+            <div className="step-head"><span className="step-num">1</span><div><h3>Competitors</h3><p className="img-small">Who sells the same thing, and how you compare. Reject any that are not a real match.</p></div></div>
             <div key={sku}>{renderCompetitors(sku, () => setCompVersion((v) => v + 1))}</div>
           </section>
+          <div className="step-head outside"><span className="step-num">2</span><div><h3>Pictures</h3><p className="img-small">What is good, what to change, and a clean sample main picture.</p></div></div>
           <ImagesPage forcedSku={sku} refreshKey={compVersion} />
-          <section className="card">
-            <h3>Text drafts</h3>
+          <section className="card step-card">
+            <div className="step-head"><span className="step-num">3</span><div><h3>Listing draft</h3><p className="img-small">Title, bullets and description written for this article.</p></div></div>
             <div key={sku}>{renderDrafts(sku)}</div>
           </section>
         </>
