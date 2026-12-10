@@ -23,7 +23,7 @@ function aiMessage(s: string): string {
   return "The AI part could not run right now, so only the simple checks are shown.";
 }
 
-export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Competitor Benchmark Tool") => void; forcedSku?: string; onCompetitors?: () => void }) {
+export function ImagesPage({ go, forcedSku, onCompetitors, refreshKey }: { go?: (page: "Competitor Benchmark Tool") => void; forcedSku?: string; onCompetitors?: () => void; refreshKey?: number }) {
   const [comp, setComp] = useState<CReply | null>(null);
   const [cBusy, setCBusy] = useState(false);
   const [cMsg, setCMsg] = useState("");
@@ -51,13 +51,19 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
     let live = true;
     setLoading(true); setAudit(null); setOpen(null); setErr(""); setComp(null); setCMsg(""); setSamples([]); setSMsg(""); setSamplesLoaded(false);
     getJson<{ samples: Sample[] }>(`/api/image-studio/samples?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) { setSamples(r.samples); setSamplesLoaded(true); } }).catch(() => undefined);
-    getJson<CReply>(`/api/image-studio/competitors?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setComp(r); }).catch(() => undefined);
     getJson<{ audit: Audit | null }>(`/api/image-studio/audit?sku=${encodeURIComponent(sku)}`)
       .then((r) => { if (live) setAudit(r.audit); })
       .catch(() => { if (live) setErr("Could not load the saved check."); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [sku]);
+
+  useEffect(() => {
+    if (!sku) return;
+    let live = true;
+    getJson<CReply>(`/api/image-studio/competitors?sku=${encodeURIComponent(sku)}`).then((r) => { if (live) setComp(r); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [sku, refreshKey]);
 
   async function run() {
     setBusy(true); setErr("");
@@ -108,7 +114,6 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
     if (forcedSku === undefined || !sku) return;
     const once = (k: string) => { const key = `${k}:${sku}`; if (tried.current.has(key)) return false; tried.current.add(key); return true; };
     if (!loading && !audit && !busy && once("audit")) { void run(); return; }
-    if (comp && comp.status.state === "NO_RUN" && !cBusy && once("find")) { void findCompetitors(); return; }
     if (comp && comp.status.state === "READY" && !comp.report && audit?.summary && !cBusy && once("compare")) { void compare(); return; }
     if (samplesLoaded && samples.length === 0 && audit && !sBusy && once("sample")) { void makeSample(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -125,8 +130,8 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
             <h3>Compared with better sellers</h3>
             {!comp ? <p>Loading…</p> : comp.status.state === "NO_RUN" ? (
               <>
-                <p>No competitors found yet. {forcedSku !== undefined ? "Looking for them…" : "I can look for them. You then approve which ones are real competitors."}</p>
-                <button type="button" onClick={findCompetitors} disabled={cBusy}>{cBusy ? "Looking…" : "Find competitors"}</button>
+                <p>{forcedSku !== undefined ? "Waiting for the competitors above to be found." : "No competitors found yet. I can look for them. You then approve which ones are real competitors."}</p>
+                {forcedSku === undefined ? <button type="button" onClick={findCompetitors} disabled={cBusy}>{cBusy ? "Looking…" : "Find competitors"}</button> : null}
               </>
             ) : comp.status.state === "WAITING_FOR_APPROVAL" ? (
               <>
@@ -165,7 +170,6 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
         <h2>Images</h2>
         <p>See what is good and what to change in each picture of a product. Nothing here changes Amazon.</p>
       </header>) : null}
-      {forcedSku !== undefined && sku ? compSection : null}
       <section className="card">
         {forcedSku !== undefined ? <h3>Pictures</h3> : null}
         {forcedSku === undefined ? <p><input type="search" placeholder="Search your products, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} className="img-search" /></p> : null}
@@ -226,7 +230,7 @@ export function ImagesPage({ go, forcedSku, onCompetitors }: { go?: (page: "Comp
               </div>
             ) : null}
           </section>
-          {forcedSku === undefined ? compSection : null}
+          {compSection}
           <section className="card">
             <h3>Sample main picture</h3>
             <p>A clean main picture made only from your own product photo: the product, cut to its edges, centred on pure white. Nothing is drawn or changed. It is only a sample, and nothing goes to Amazon.</p>
