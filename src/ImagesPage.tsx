@@ -171,7 +171,6 @@ export function ImagesPage({ go, forcedSku, onCompetitors, refreshKey }: { go?: 
         <p>See what is good and what to change in each picture of a product. Nothing here changes Amazon.</p>
       </header>) : null}
       <section className="card">
-        {forcedSku !== undefined ? <h3>Pictures</h3> : null}
         {forcedSku === undefined ? <p><input type="search" placeholder="Search your products, for example pyramid" value={find} onChange={(e) => setFind(e.target.value)} className="img-search" /></p> : null}
         {forcedSku === undefined ? <label className="img-pick">Product ({shown.length} of {plans.length}){" "}
           <select value={sku} onChange={(e) => setSku(e.target.value)}>
