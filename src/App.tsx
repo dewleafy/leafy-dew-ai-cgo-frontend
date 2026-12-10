@@ -1126,17 +1126,12 @@ type NavGroup = { title: string; items: NavItem[] };
 const essentialNavItems: NavItem[] = [
   { label: "Today", page: "Today" },
   { label: "Articles", page: "Products" },
-  // Approval Center was promoted here (and removed as its own separate nav destination) on
-  // 2026-10-16, per founder request: it's now rendered as a section inside the Competitor
-  // Benchmark Tool page (see CompetitorBenchmarkToolPage's own return, bottom section) rather
-  // than behind a separate tab. This essential-nav slot now points there instead.
+  // 2026-12-10: Competitor Benchmark Tool, Listing Drafts, Content and Images were folded into "Listings"
+  // (per article) and Approval Center + All Drafts moved under "Articles". Those old pages still exist in code
+  // so in-app links keep working, but they are no longer in the menu.
   { label: "Listings", page: "Listings", note: "One place for a product: health, competitors, pictures and text drafts" },
-  { label: "Competitor Benchmark Tool", page: "Competitor Benchmark Tool", note: "Benchmark competitors, review listing drafts, and decide on pending approvals" },
-  { label: "Listing Drafts", page: "Listing Drafts", note: "AI-written title, bullet, and description drafts" },
   { label: "Sales & Ads", page: "Sales & Ads", note: "Real sales and ad performance" },
   { label: "Money", page: "Money", note: "Real profit from Amazon's settlement and your product costs" },
-  { label: "Content", page: "Content", note: "Listing and social content waiting for your review" },
-  { label: "Images", page: "Images", note: "What to change in each product picture" },
   { label: "Social Media", page: "Social Media", note: "Social media agent crew: plan, create, approve, post, learn" },
   { label: "AI Actions", page: "AI Actions" },
   { label: "Reports", page: "Reports" }
@@ -3838,11 +3833,7 @@ function MoreToolsPage({ navigate }: { navigate: FounderNavigate }) {
       { label: "Product Readiness", page: "Product Passport", note: "Product truth and cost queue" },
       { label: "Listing Readiness", page: "Listing Readiness", note: "Score, gaps, next action per SKU" },
       { label: "Ads Recommendations", page: "PPC Recommendations", note: "Ads ideas" },
-      { label: "Listing Drafts", page: "Listing Drafts", note: "Listing improvements" },
-      { label: "Image + A+", page: "Image + A+", note: "Creative recommendations" },
-      // "Advanced Approval Center" removed 2026-10-16 -- Approval Center now lives inside the
-      // Competitor Benchmark Tool page (reachable from the main sidebar), not its own tab.
-      { label: "Competitor Benchmark Tool (incl. Approvals)", page: "Competitor Benchmark Tool", note: "Competitor data, listing drafts, and the full approval queue" }
+      { label: "Image + A+", page: "Image + A+", note: "Creative recommendations" }
     ] }
   ];
 
