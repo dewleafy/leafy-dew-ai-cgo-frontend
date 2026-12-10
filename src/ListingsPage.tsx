@@ -17,11 +17,12 @@ function fixes(h: Health): Array<{ level: "bad" | "mid" | "good"; text: string }
   return out;
 }
 
-export function ListingsPage({ openCompetitors, renderDrafts }: { openCompetitors: () => void; renderDrafts: (sku: string) => ReactNode }) {
+export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompetitors: (sku: string, onRunChanged: () => void) => ReactNode; renderDrafts: (sku: string) => ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [sku, setSku] = useState("");
   const [find, setFind] = useState("");
   const [health, setHealth] = useState<Health | null>(null);
+  const [compVersion, setCompVersion] = useState(0);
 
   useEffect(() => {
     getJson<{ products: Product[] }>("/api/image-studio/products").then((r) => { setProducts(r.products); }).catch(() => undefined);
@@ -72,7 +73,11 @@ export function ListingsPage({ openCompetitors, renderDrafts }: { openCompetitor
 
       {sku ? (
         <>
-          <ImagesPage forcedSku={sku} onCompetitors={openCompetitors} />
+          <section className="card">
+            <h3>Competitors</h3>
+            <div key={sku}>{renderCompetitors(sku, () => setCompVersion((v) => v + 1))}</div>
+          </section>
+          <ImagesPage forcedSku={sku} refreshKey={compVersion} />
           <section className="card">
             <h3>Text drafts</h3>
             <div key={sku}>{renderDrafts(sku)}</div>

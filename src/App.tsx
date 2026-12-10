@@ -1125,7 +1125,7 @@ type NavGroup = { title: string; items: NavItem[] };
 // exists and works exactly as before, this only changes how much of the menu shows up front.
 const essentialNavItems: NavItem[] = [
   { label: "Today", page: "Today" },
-  { label: "Products", page: "Products" },
+  { label: "Articles", page: "Products" },
   // Approval Center was promoted here (and removed as its own separate nav destination) on
   // 2026-10-16, per founder request: it's now rendered as a section inside the Competitor
   // Benchmark Tool page (see CompetitorBenchmarkToolPage's own return, bottom section) rather
@@ -1390,7 +1390,7 @@ function App() {
           {activePage === "Content" && <ContentPage go={(page) => setTechnicalTab(page)} />}
           {activePage === "Listings" && (
             <ListingsPage
-              openCompetitors={() => setTechnicalTab("Competitor Benchmark Tool")}
+              renderCompetitors={(sku, onRunChanged) => <CompetitorBenchmarkToolPage onOpenListingDraftsForSku={openListingDraftsForSku} embedSku={sku} onRunChanged={onRunChanged} />}
               renderDrafts={(sku) => <ListingDraftsPage setActiveTab={setTechnicalTab} initialSkuFilter={sku} onConsumeInitialSkuFilter={() => undefined} />}
             />
           )}
@@ -1776,7 +1776,7 @@ function ProductsPage({ navigate }: { navigate: FounderNavigate }) {
 
   return (
     <div className="page founder-page">
-      <PageHeader title="Product Catalog" subtitle="Manage products, costs, profit, and listing readiness." />
+      <PageHeader title="Article Catalog" subtitle="Manage articles, costs, profit, listing readiness and approvals." />
       <div className="segmented founder-subtabs">
         {["All Products", "Missing Costs", "Profit Calculator", "Approval Center"].map((label) => (
           <button type="button" key={label} className={subTab === label ? "active" : ""} onClick={() => { setSubTab(label); setPage(1); }}>{label}</button>
@@ -11032,9 +11032,14 @@ function CompetitorBenchmarkCard({
 // this tool's own competitor_benchmark_* tables. None of it ever reaches Amazon's write APIs
 // or this app's live listing data (product_passports, amazon_sp_listings).
 function CompetitorBenchmarkToolPage({
-  onOpenListingDraftsForSku
+  onOpenListingDraftsForSku,
+  embedSku,
+  onRunChanged
 }: {
   onOpenListingDraftsForSku: (sku: string) => void;
+  // Used by the Listings page: the chosen article is picked, a run is started and compared by itself.
+  embedSku?: string;
+  onRunChanged?: () => void;
 }) {
   const passports = useApi<ApiRows<ProductPassport>>(() => getJson(`/api/product-passports?sellerId=${SELLER_ID}`));
   const runsState = useApi<{ ok: boolean; rows: CompetitorBenchmarkRun[] }>(() => competitorBenchmarkApi.listRuns(SELLER_ID));
@@ -11235,6 +11240,47 @@ function CompetitorBenchmarkToolPage({
     }
   }
 
+  useEffect(() => {
+    if (!embedSku) return;
+    let live = true;
+    setActiveRun(null);
+    setSkippedSkus([]);
+    setSelectedSkus([embedSku]);
+    setActionError(null);
+    setCreating(true);
+    (async () => {
+      try {
+        // Reuse the newest run for this article if there is one, so choosing it again does not start a new run each time.
+        const list = await competitorBenchmarkApi.listRuns(SELLER_ID, 50);
+        const existing = list.rows.filter((r) => r.ownSkus.includes(embedSku) && r.status !== "FAILED" && r.status !== "DISCOVERING")
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        let run: CompetitorBenchmarkRun;
+        if (existing) {
+          run = (await competitorBenchmarkApi.getRun(SELLER_ID, existing.id)).run;
+        } else {
+          const created = await competitorBenchmarkApi.createRun(SELLER_ID, [embedSku]);
+          run = created.run;
+          if (live) setSkippedSkus(created.skippedSkus);
+        }
+        if (!live) return;
+        setActiveRun(run);
+        if (run.status === "AWAITING_CONFIRMATION") {
+          setComparing(true);
+          const done = await competitorBenchmarkApi.compare(SELLER_ID, run.id);
+          if (!live) return;
+          setActiveRun(done.run);
+        }
+        onRunChanged?.();
+      } catch (error) {
+        if (live) setActionError(error instanceof Error ? error.message : "Could not load competitors for this article.");
+      } finally {
+        if (live) { setCreating(false); setComparing(false); }
+      }
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedSku]);
+
   async function handleCompare() {
     if (!activeRun) return;
     setComparing(true);
@@ -11265,22 +11311,23 @@ function CompetitorBenchmarkToolPage({
   }
 
   return (
-    <div className="page">
-      <PageHeader
+    <div className={embedSku ? "" : "page"}>
+      {embedSku ? null : <PageHeader
         title="Competitor Benchmark Tool"
         subtitle="Enter up to 20 of your own SKUs, confirm comparable competitor ASINs, and see where your real listing data differs -- price, images, bullets, title length, category sales rank."
-      />
-      <div className="brand-card-note" style={{ marginBottom: 16 }}>
+      />}
+      {embedSku ? (creating || comparing ? <p>Finding and comparing competitors for this article… this can take a minute.</p> : null) : null}
+      {embedSku ? null : <div className="brand-card-note" style={{ marginBottom: 16 }}>
         Nothing on this page has been applied to your Amazon listing or to this app's saved listing data. Every result here is a report you can act on manually -- it only ever reads Amazon's official Catalog Items, Listings Items, and Pricing APIs (no scraping) and writes to this tool's own tables.
-      </div>
-      <div className="brand-card-note" style={{ marginBottom: 16 }}>
+      </div>}
+      {embedSku ? null : <div className="brand-card-note" style={{ marginBottom: 16 }}>
         <strong>Two different limits, don't confuse them:</strong> the "20" below caps how many of <em>your own</em> products can be benchmarked in one run (keeps each run fast within Amazon's rate limits) -- it is not a cap on competitors. Amazon's catalog search auto-suggests up to 15 competitor ASINs per own SKU, and you can add as many more manually as you want on the next screen for any SKU.
-      </div>
-      <div className="brand-card-note" style={{ marginBottom: 16 }}>
+      </div>}
+      {embedSku ? null : <div className="brand-card-note" style={{ marginBottom: 16 }}>
         <strong>Not shown anywhere on this page: customer ratings or review counts</strong>, for your own SKUs or competitors'. Amazon's Seller Partner API does not expose that data to any seller for any ASIN (there is no endpoint for it) -- so it can't be pulled here without scraping Amazon's pages, which this tool deliberately never does. Everything else here (price, image count, bullet count, title length, category sales rank, and real listing-copy text) is real, directly-pulled Amazon data.
-      </div>
+      </div>}
 
-      <Card title={`1. Pick up to 20 of your own SKUs (${selectedSkus.length}/20 selected)`}>
+      {embedSku ? null : <Card title={`1. Pick up to 20 of your own SKUs (${selectedSkus.length}/20 selected)`}>
         {passports.loading ? <LoadingBlock /> : passports.error ? <ErrorBlock text="Could not load your product catalog." /> : ownSkuOptions.length === 0 ? (
           <EmptyBlock text="No product passports with a SKU yet. Add products under Product Passport first." />
         ) : (
@@ -11348,11 +11395,11 @@ function CompetitorBenchmarkToolPage({
             Skipped: {skippedSkus.map((s) => `${s.sku} (${s.reason})`).join("; ")}
           </div>
         ) : null}
-      </Card>
+      </Card>}
 
       {actionError ? <div className="soft-state error-state">{actionError}</div> : null}
 
-      {runsState.data && runsState.data.rows.length > 0 ? (
+      {!embedSku && runsState.data && runsState.data.rows.length > 0 ? (
         <Card title="Recent runs">
           <div className="card-list command-card-list">
             {runsState.data.rows.map((run) => (
@@ -11646,9 +11693,9 @@ function CompetitorBenchmarkToolPage({
           its own nav tab -- everything below is the same ApprovalCenterPage component, covering
           every action type in the app (PPC, cost data, creative recommendations, passport drafts,
           listing drafts including the ones created above, etc.), not just this tool's own actions. */}
-      <div id="approval-center-section" style={{ marginTop: 32, borderTop: "2px solid #e5e7eb", paddingTop: 24 }}>
+      {embedSku ? null : <div id="approval-center-section" style={{ marginTop: 32, borderTop: "2px solid #e5e7eb", paddingTop: 24 }}>
         <ApprovalCenterPage />
-      </div>
+      </div>}
     </div>
   );
 }
