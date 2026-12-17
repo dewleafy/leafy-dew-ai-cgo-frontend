@@ -6417,7 +6417,8 @@ function isNegativePpcAction(row: ActionLedgerRow): boolean {
 const LISTING_DRAFT_EXECUTABLE_ACTION_TYPES = [
   "LISTING_TITLE_DRAFT_REVIEW",
   "LISTING_BULLETS_DRAFT_REVIEW",
-  "LISTING_DESCRIPTION_DRAFT_REVIEW"
+  "LISTING_DESCRIPTION_DRAFT_REVIEW",
+  "LISTING_ITEM_HIGHLIGHTS_DRAFT_REVIEW"
 ];
 
 function isListingDraftExecutableAction(row: ActionLedgerRow): boolean {
@@ -11023,6 +11024,49 @@ function CompetitorBenchmarkCard({
 // Report-only, start to finish: every call this page makes either reads data or writes to
 // this tool's own competitor_benchmark_* tables. None of it ever reaches Amazon's write APIs
 // or this app's live listing data (product_passports, amazon_sp_listings).
+// "Check with Amazon" for an Item Highlights draft. Amazon only validates the text (its preview mode);
+// nothing is saved on the listing and the draft's approval state does not change.
+type ItemHighlightsCheckResult = {
+  ok?: boolean;
+  liveItemName?: string | null;
+  blockedBeforeAmazon?: string | null;
+  amazonResponse?: { status?: string; issues?: Array<{ severity?: string; code?: string; message?: string }> } | null;
+};
+
+function ItemHighlightsCheck({ actionId }: { actionId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ItemHighlightsCheckResult | null>(null);
+  const [error, setError] = useState("");
+  async function check() {
+    setBusy(true); setError(""); setResult(null);
+    try {
+      setResult(await postJson<ItemHighlightsCheckResult>(`/api/listing-execution/${encodeURIComponent(actionId)}/preview-item-highlights?sellerId=${SELLER_ID}`, {}));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Amazon's check could not run right now.");
+    }
+    setBusy(false);
+  }
+  const issues = result?.amazonResponse?.issues ?? [];
+  const status = result?.amazonResponse?.status;
+  return (
+    <div>
+      <p className="img-small">Asks Amazon whether it accepts this text. Nothing is saved on your listing.</p>
+      <p><Button className="secondary" onClick={check} disabled={busy}>{busy ? "Checking with Amazon…" : "Check with Amazon"}</Button></p>
+      {error ? <div className="soft-state">{error}</div> : null}
+      {result ? (
+        <div className="soft-state">
+          <p><strong>Amazon says: {status ?? "no status returned"}</strong></p>
+          {result.liveItemName ? <p>Live title on Amazon is {result.liveItemName.length} characters (needs 75 or fewer).</p> : <p>The live title could not be read.</p>}
+          {result.blockedBeforeAmazon ? <p>Stop: {result.blockedBeforeAmazon}</p> : null}
+          {issues.length ? (
+            <ul>{issues.slice(0, 6).map((issue, i) => <li key={i}>{[issue.severity, issue.code, issue.message].filter(Boolean).join(" · ")}</li>)}</ul>
+          ) : <p>No issues listed.</p>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // Listing draft for one article, all in one place: generate, read, send to approval. Used by the Listings page.
 function ListingDraftPanel({ sku }: { sku: string }) {
   const [rows, setRows] = useState<ListingDraft[] | null>(null);
@@ -11032,7 +11076,7 @@ function ListingDraftPanel({ sku }: { sku: string }) {
   async function load() {
     try {
       const r = await getJson<{ ok: boolean; rows?: ListingDraft[] }>(`/api/listing-drafts/by-sku?sellerId=${SELLER_ID}&sku=${encodeURIComponent(sku)}`);
-      setRows((r.rows ?? []).filter((d) => ["TITLE", "BULLETS", "DESCRIPTION", "BACKEND_KEYWORDS"].includes(String(d.draftType ?? ""))));
+      setRows((r.rows ?? []).filter((d) => ["TITLE", "ITEM_HIGHLIGHTS", "BULLETS", "DESCRIPTION", "BACKEND_KEYWORDS"].includes(String(d.draftType ?? ""))));
     } catch { setMsg("Could not load the drafts right now."); setRows([]); }
   }
   useEffect(() => { setRows(null); setMsg(""); void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [sku]);
@@ -11048,10 +11092,10 @@ function ListingDraftPanel({ sku }: { sku: string }) {
     catch (e) { setMsg(e instanceof Error ? `Could not send for approval: ${e.message}` : "Could not send for approval."); }
     setSending("");
   }
-  const label: Record<string, string> = { TITLE: "Title", BULLETS: "Bullet points", DESCRIPTION: "Description", BACKEND_KEYWORDS: "Search keywords" };
+  const label: Record<string, string> = { TITLE: "Title", ITEM_HIGHLIGHTS: "Item highlights", BULLETS: "Bullet points", DESCRIPTION: "Description", BACKEND_KEYWORDS: "Search keywords" };
   return (
     <div>
-      <p className="img-small">The AI writes a title, bullets, description and keywords for this article. You read them here and send the good ones for approval. Nothing goes to Amazon.</p>
+      <p className="img-small">The AI writes a title, item highlights, bullets, description and keywords for this article. You read them here and send the good ones for approval. Nothing goes to Amazon.</p>
       <p><Button onClick={generate} disabled={busy}>{busy ? "Writing… (about 30 seconds)" : rows && rows.length ? "Write a new draft" : "Write listing draft"}</Button></p>
       {msg ? <div className="soft-state">{msg}</div> : null}
       {rows === null ? <p>Loading…</p> : rows.length === 0 ? <p>No draft for this article yet.</p> : (
@@ -11061,6 +11105,7 @@ function ListingDraftPanel({ sku }: { sku: string }) {
               <div className="draft-head"><strong>{label[String(d.draftType)] ?? String(d.draftType)}</strong><StatusBadge value={d.status ?? "DRAFTED"} /></div>
               <TextDiffBlock current={d.currentValue} proposed={d.proposedValue} reason={d.reason} />
               <p>{d.actionId ? <span className="img-badge good">Sent for approval</span> : <Button onClick={() => send(d.id)} disabled={sending === d.id}>{sending === d.id ? "Sending…" : "Send for approval"}</Button>}</p>
+              {String(d.draftType) === "ITEM_HIGHLIGHTS" && d.actionId ? <ItemHighlightsCheck actionId={d.actionId} /> : null}
             </div>
           ))}
         </div>
@@ -11656,7 +11701,7 @@ function CompetitorBenchmarkToolPage({
               {(() => {
                 const draftsForSku = listingDraftsBySku[group.ownSku];
                 const relevantDrafts = (draftsForSku ?? []).filter((draft) =>
-                  ["TITLE", "BULLETS", "DESCRIPTION", "BACKEND_KEYWORDS"].includes(String(draft.draftType ?? ""))
+                  ["TITLE", "ITEM_HIGHLIGHTS", "BULLETS", "DESCRIPTION", "BACKEND_KEYWORDS"].includes(String(draft.draftType ?? ""))
                 );
                 if (embedSku) return null;
                 return (
