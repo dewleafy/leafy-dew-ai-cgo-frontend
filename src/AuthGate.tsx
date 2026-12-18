@@ -50,6 +50,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setPhase("login");
   }, []);
 
+  // The top bar's Logout button asks to sign out.
+  useEffect(() => {
+    window.addEventListener("ld:logout", signOut);
+    return () => window.removeEventListener("ld:logout", signOut);
+  }, [signOut]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!password || busy) return;
@@ -111,10 +117,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
       {enabled && (
         <button
           type="button"
+          className="ld-signout-fixed"
           onClick={signOut}
-          style={{ position: "fixed", right: 12, bottom: 12, zIndex: 50, padding: "6px 10px", fontSize: 12, borderRadius: 6, border: "1px solid #b9c2ba", background: "#fff", cursor: "pointer", opacity: 0.85 }}
+          style={{ position: "fixed", right: 12, bottom: 12, zIndex: 50, padding: "6px 10px", fontSize: 12, borderRadius: 6, border: "1px solid #b9c2ba", background: "#fff", color: "#14301f", cursor: "pointer", opacity: 0.85 }}
         >
-          Sign out
+          Logout
         </button>
       )}
     </>

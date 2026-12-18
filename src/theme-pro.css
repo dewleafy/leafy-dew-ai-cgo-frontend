@@ -215,3 +215,13 @@ a { color: #008a20; }
 .report-card:hover { box-shadow: 0 8px 22px rgba(0,163,38,.14); transform: translateY(-2px); }
 .report-card .report-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--g8-gradient); color: #fff; display: grid; place-items: center; font-weight: 700; }
 .report-card span:last-child { color: #00a326; font-weight: 600; font-size: 13px; }
+
+/* Home and Logout live in the top bar; hide the floating corner buttons whenever the top bar is on screen. */
+body:has(.g8-topbar) .ch-back, body:has(.g8-topbar) .ld-signout-fixed { display: none !important; }
+.g8-top-action { padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 999px !important; background: #fff !important; color: #14301f !important; border: 1px solid var(--border-card) !important; box-shadow: none !important; filter: none !important; transform: none !important; white-space: nowrap; }
+.g8-top-action:hover { background: #f4f4f7 !important; }
+
+/* Use the whole window width. The page used to stop at 1320-1360px and leave wide empty sides on large
+   screens or when the browser is zoomed out. */
+.g8-shell .page-container { max-width: none; margin: 0; }
+.g8-shell .founder-page { width: 100%; max-width: none; }

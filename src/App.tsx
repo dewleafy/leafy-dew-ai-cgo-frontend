@@ -1288,6 +1288,8 @@ function AppShell({
           </Button>
           <TopNav activePage={activePage} onNavigate={onNavigate} />
           <div className="g8-topbar-right">
+            <Button className="g8-top-action" onClick={() => window.dispatchEvent(new Event("ld:home"))} title="Back to the channel page">Home</Button>
+            <Button className="g8-top-action" onClick={() => window.dispatchEvent(new Event("ld:logout"))} title="Sign out of the app">Logout</Button>
             <BrandSwitch />
             <span className="g8-sync"><i />AMAZON IN · SYNCED</span>
             <span className="safe-mode-pill" title="Nothing changes on Amazon without your approval and safety checks."><FounderIcon name="shield" />Safe Mode ON</span>
