@@ -72,12 +72,17 @@ export function ChannelGate({ children }: { children: ReactNode }) {
   const [channel, setChannel] = useState<string | null>(readChannel());
   const open = (value: string) => { writeChannel(value); setChannel(value); };
   const back = () => { writeChannel(null); setChannel(null); };
+  // The top bar's Home button asks to go back to the channel page.
+  useEffect(() => {
+    window.addEventListener("ld:home", back);
+    return () => window.removeEventListener("ld:home", back);
+  }, []);
 
   if (!channel) return <ChannelPage onOpen={open} />;
   return (
     <>
       {children}
-      <button type="button" className="ch-back" onClick={back}>All channels</button>
+      <button type="button" className="ch-back" onClick={back}>Home</button>
     </>
   );
 }
