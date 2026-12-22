@@ -3213,6 +3213,12 @@ function feeBreakdownRows(breakdown: OrderEconomicsFeeBreakdown | null): Array<[
   ];
 }
 
+function profitBasisLabel(basis: OrderEconomicsOrderRow["profitBasis"]) {
+  if (basis === "ACTUAL") return "Actual from Amazon";
+  if (basis === "RETURN_IN_PROGRESS") return "Return in progress";
+  return "Estimate";
+}
+
 function OrderDetailSheet({
   order,
   onClose,
@@ -3250,9 +3256,10 @@ function OrderDetailSheet({
           <MetricRow label="Fulfillment channel" value={formatEmpty(order.fulfillmentChannel)} />
           <MetricRow label="Sales channel" value={formatEmpty(order.salesChannel)} />
           <MetricRow label="Order revenue" value={formatMoney(order.orderRevenue)} />
-          <MetricRow label="Estimated fees + cost" value={order.orderNonAdCost === null ? "Needs cost data" : formatMoney(order.orderNonAdCost)} />
+          <MetricRow label="Figures" value={profitBasisLabel(order.profitBasis)} />
+          <MetricRow label="Fees, taxes + cost" value={order.orderNonAdCost === null ? "Needs cost data" : formatMoney(order.orderNonAdCost)} />
           <MetricRow label="Real ad spend (pooled)" value={formatMoney(order.orderAdSpend)} />
-          <MetricRow label="Estimated profit/loss" value={order.orderEstimatedProfit === null ? "Needs cost data" : formatMoney(order.orderEstimatedProfit)} />
+          <MetricRow label="Profit/loss" value={order.orderEstimatedProfit === null ? "Needs cost data" : formatMoney(order.orderEstimatedProfit)} />
           <MetricRow label="Status" value={<Badge tone={orderProfitTone(order.profitStatus)}>{order.profitStatus.replace(/_/g, " ")}</Badge>} />
         </div>
 
@@ -3304,14 +3311,24 @@ function OrderDetailSheet({
               {!line.hasAdSpendDataForAsinDate ? <MetricRow label="Ad spend note" value="No ad spend recorded for this product on this date" /> : null}
             </div>
 
-            {line.feeBreakdownTotal ? (
+            {line.actualBreakdown ? (
+              <>
+                <p className="section-note">Worked out from Amazon&apos;s settlement for this order:</p>
+                <div className="detail-grid">
+                  {line.actualBreakdown.map((row) => (
+                    <MetricRow key={row.label} label={row.label} value={formatMoney(row.amount)} />
+                  ))}
+                  <MetricRow label="Real allocated ad spend" value={formatMoney(-line.allocatedAdSpend)} />
+                </div>
+              </>
+            ) : line.feeBreakdownTotal ? (
               <>
                 <p className="section-note">Estimated Amazon fees &amp; costs for this line (from Product Economics):</p>
                 <div className="detail-grid">
                   {feeBreakdownRows(line.feeBreakdownTotal).map(([label, value]) => (
                     <MetricRow key={label} label={label} value={formatMoney(value)} />
                   ))}
-                  <MetricRow label="Total fees + cost (this line)" value={formatMoney(line.nonAdCostTotal)} />
+                  <MetricRow label="Total incl. GST on sale, less GST credit" value={formatMoney(line.nonAdCostTotal)} />
                 </div>
               </>
             ) : (
@@ -3322,7 +3339,7 @@ function OrderDetailSheet({
             )}
 
             <div className="detail-grid">
-              <MetricRow label="Estimated profit/loss (this line)" value={line.estimatedProfit === null ? "Needs cost data" : formatMoney(line.estimatedProfit)} />
+              <MetricRow label="Profit/loss (this line)" value={line.estimatedProfit === null ? "Needs cost data" : formatMoney(line.estimatedProfit)} />
             </div>
           </div>
         ))}
@@ -3338,7 +3355,7 @@ type SalesTrafficProduct = {
 };
 type SalesTrafficResponse = {
   data?: {
-    days: number; hasData: boolean; lastSnapshotDate: string | null;
+    days: number; hasData: boolean; lastSnapshotDate: string | null; missingTrafficDays?: string[];
     totals: { sessions: number; pageViews: number; unitsOrdered: number; orderedSales: number; conversionPct: number | null };
     products: SalesTrafficProduct[];
   };
@@ -3538,6 +3555,12 @@ function SalesTrafficPage() {
           <button key={option} type="button" className={days === option ? "" : "secondary"} onClick={() => setDays(option)}>Last {option} days</button>
         ))}
       </div>
+      {!st.loading && d?.missingTrafficDays?.length ? (
+        <div className="warning-card">
+          <strong>Amazon has not sent visitor counts for {d.missingTrafficDays.length} of these days</strong>
+          <p>{d.missingTrafficDays.join(", ")}. These days are left out of the figures below, including their units and sales. The app asks Amazon for them again each day.</p>
+        </div>
+      ) : null}
       {!st.loading && d && !d.hasData ? (
         <div className="warning-card">
           <strong>No Amazon traffic data yet</strong>
@@ -3623,7 +3646,7 @@ function OrderEconomicsPage({ navigate }: { navigate: FounderNavigate }) {
     <div className="page founder-page">
       <PageHeader
         title="Order Profit & Loss"
-        subtitle="Every real order, with actual Amazon fees estimated and real ad spend added in — so you can see which orders actually made money."
+        subtitle="Settled orders use Amazon's actual payment lines; newer orders are estimates. Ad spend is included."
       />
       {orderEconomics.error ? <SafetyBanner text="Order profit/loss could not be loaded right now. Showing whatever is available." /> : null}
 
@@ -3644,11 +3667,19 @@ function OrderEconomicsPage({ navigate }: { navigate: FounderNavigate }) {
         <FounderMetric label="Orders Considered" value={orderEconomics.loading ? "…" : cleanFounderText(summary?.ordersConsidered, "0")} />
         <FounderMetric label="Total Revenue" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalRevenue)} tone="green" />
         <FounderMetric label="Total Ad Spend" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalAdSpend)} />
-        <FounderMetric label="Estimated Net Profit" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalEstimatedProfit)} tone="gold" />
+        <FounderMetric label="Profit from Orders" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalEstimatedProfit)} />
+        <FounderMetric label="Net Profit (all costs)" value={orderEconomics.loading ? "…" : formatMoney(summary?.netProfit ?? summary?.totalEstimatedProfit)} tone="gold" />
         <FounderMetric label="Loss-Making Orders" value={orderEconomics.loading ? "…" : cleanFounderText(summary?.lossOrderCount, "0")} />
         <FounderMetric label="Needs Cost Data" value={orderEconomics.loading ? "…" : cleanFounderText(summary?.needsCostDataOrderCount, "0")} />
       </div>
       <p className="section-note">Cancelled orders are excluded ({orderEconomics.loading ? "…" : cleanFounderText(summary?.cancelledOrdersExcluded, "0")} excluded this period).</p>
+
+      {summary && summary.netProfit !== undefined ? (
+        <p className="section-note">
+          Net profit = profit from orders ({formatMoney(summary.totalEstimatedProfit)}) − ad spend not inside those orders ({formatMoney(summary.unallocatedAdSpend)}) − cancellation charges ({formatMoney(summary.cancellationCharges)}).
+          {" "}{summary.actualOrderCount} orders use Amazon&apos;s actual figures, {summary.estimatedOrderCount} are estimates.
+        </p>
+      ) : null}
 
       {summary && summary.zeroConversionAdSpend > 0 ? (
         <div className="warning-card">
@@ -3720,9 +3751,9 @@ function OrderEconomicsPage({ navigate }: { navigate: FounderNavigate }) {
                   <th>Order</th>
                   <th>Date</th>
                   <th>Revenue</th>
-                  <th>Est. Fees + Cost</th>
+                  <th>Fees, Taxes + Cost</th>
                   <th>Ad Spend</th>
-                  <th>Est. Profit/Loss</th>
+                  <th>Profit/Loss</th>
                   <th>Customer</th>
                   <th>Status</th>
                 </tr>
@@ -3735,7 +3766,10 @@ function OrderEconomicsPage({ navigate }: { navigate: FounderNavigate }) {
                     <td>{formatMoney(order.orderRevenue)}</td>
                     <td>{order.orderNonAdCost === null ? "—" : formatMoney(order.orderNonAdCost)}</td>
                     <td>{formatMoney(order.orderAdSpend)}</td>
-                    <td>{order.orderEstimatedProfit === null ? "—" : formatMoney(order.orderEstimatedProfit)}</td>
+                    <td>
+                      {order.orderEstimatedProfit === null ? "—" : formatMoney(order.orderEstimatedProfit)}
+                      {order.profitBasis && order.profitBasis !== "ACTUAL" ? <span className="section-note"> {profitBasisLabel(order.profitBasis).toLowerCase()}</span> : null}
+                    </td>
                     <td>
                       {order.isRepeatShipTo ? (
                         <Badge tone="repeat">Repeat ({order.shipToOrderCount}x)</Badge>
