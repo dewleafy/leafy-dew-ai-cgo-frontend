@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "./api";
+import RecordSection, { type Kind, type Rec } from "./MarketingRecords";
 
 /*
   Marketing: brand health, where the ad money goes, and new ideas.
   Each idea ends in Scale, Change or Stop, with an owner, a budget and a date.
+  Also: records the owner keeps (promise, risks, decisions and so on) and checks worked out from orders.
   Nothing here changes anything on Amazon or spends money.
 */
 
@@ -13,8 +15,19 @@ type BudgetProduct = { asin: string; name: string; adSpend: number; adSales: num
 type Decision = "SCALE" | "CHANGE" | "STOP";
 type Idea = {
   id: string; title: string; detail: string; owner: string; budget: number; dueDate: string | null; createdOn: string; score: number; open: boolean; due: boolean;
-  decision: Decision | null; decidedOn: string | null; unit: { perUnit: number; breakEvenUnits: number | null; paybackMonths: number | null } | null;
+  stage: "IDEA" | "TEST" | "LAUNCH"; ask: number; decision: Decision | null; decidedOn: string | null; unit: { perUnit: number; breakEvenUnits: number | null; paybackMonths: number | null } | null;
 };
+type Records = { kinds: Kind[]; records: Rec[]; decisions: { total: number; asPlanned: number | null; reversed: number | null } };
+type Split = { orders: number; sales: number };
+type Insights = {
+  split: { now: Split; before: Split; driver: "NUMBER_OF_ORDERS" | "VALUE_PER_ORDER" | null };
+  forecast: { units: number; wape: number | null }; drift: { psi: number | null };
+  audit: { total: number; failed: string[] }; aiCalls: number;
+  week: { running: string[]; ended: string[]; trialEntries: number; agreed: number; disagreed: number };
+};
+const TABS = [["overview", "Overview"], ["brand", "Brand"], ["growth", "Money and growth"], ["ideas", "Ideas"], ["decisions", "Decisions"], ["quality", "AI and checks"]] as const;
+type Tab = (typeof TABS)[number][0];
+const STAGE = { IDEA: "idea", TEST: "small test", LAUNCH: "launch" };
 type Data = { health: Brand[]; budget: { days: number; brands: BudgetBrand[]; products: BudgetProduct[] }; ideas: Idea[] };
 
 const TRUST: Record<string, string> = { GOOD: "Good", WATCH: "Watch", POOR: "Poor", NOT_ENOUGH_DATA: "Too few sales to judge" };
@@ -25,58 +38,139 @@ const pct = (v: number | null) => (v === null ? "—" : `${v}%`);
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 export default function MarketingPage({ sellerId }: { sellerId: string }) {
+  const [tab, setTab] = useState<Tab>("overview");
   const [data, setData] = useState<Data | null>(null);
+  const [records, setRecords] = useState<Records | null>(null);
+  const [insights, setInsights] = useState<Insights | null>(null);
   const [error, setError] = useState("");
   const [again, setAgain] = useState(0);
   const reload = () => setAgain((n) => n + 1);
 
   useEffect(() => {
     let current = true;
-    getJson<{ data: Data }>(`/api/marketing?sellerId=${sellerId}`)
-      .then((r) => { if (current) { setData(r.data); setError(""); } })
-      .catch(() => current && setError("Marketing could not be loaded."));
+    const load = <T,>(path: string, set: (v: T) => void) =>
+      getJson<{ data: T }>(`/api/marketing${path}?sellerId=${sellerId}`)
+        .then((r) => { if (current) set(r.data); })
+        .catch(() => current && setError("Part of this page could not be loaded. Open it again in a minute."));
+    load<Data>("", setData);
+    load<Records>("/records", setRecords);
+    load<Insights>("/insights", setInsights);
     return () => { current = false; };
   }, [sellerId, again]);
 
-  if (!data) return error ? <div className="warning-card"><strong>{error}</strong></div> : <p>Loading…</p>;
+  if (!data || !records || !insights) return error ? <div className="warning-card"><strong>{error}</strong></div> : <p>Loading…</p>;
   const { health, budget, ideas } = data;
   const due = ideas.filter((i) => i.due).length;
+  const section = (name: string) => records.kinds.filter((k) => k.section === name).map((k) => <RecordSection key={k.key} sellerId={sellerId} kind={k} records={records.records} onSaved={reload} />);
+  const losing = budget.products.filter((p) => p.action === "CUT").reduce((a, p) => a + p.adSpend, 0);
 
   return (
     <>
       <h1>Marketing</h1>
       {error ? <div className="warning-card"><strong>{error}</strong></div> : null}
+      <p>{TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} style={{ marginRight: 6, marginBottom: 6, fontWeight: tab === key ? 700 : 400, textDecoration: tab === key ? "underline" : "none" }}>{label}</button>)}</p>
 
-      <h2>Brand health (last 30 days)</h2>
-      {health.map((b) => (
-        <section key={b.brandName} className="card">
-          <h3>{b.brandName}: {TRUST[b.trustLabel] ?? b.trustLabel}</h3>
-          <p>{b.unitsSold} units sold · {b.returnedUnits} returned · return rate {pct(b.returnRatePct)} · returns that hurt trust {pct(b.trustDefectRatePct)} · A+ pages {pct(b.aplusCoveragePct)}</p>
-          <details><summary>Not measured yet ({b.notMeasured.length})</summary><p>{b.notMeasured.join(", ")}</p></details>
-        </section>
-      ))}
+      {tab === "overview" ? <Overview data={data} records={records} insights={insights} /> : null}
+      {tab === "overview" ? section("overview") : null}
 
-      <h2>Ad money (last {budget.days} days)</h2>
-      <p className="section-note">Advice only. No budget or bid is changed from this page.</p>
-      {budget.brands.filter((b) => b.sales > 0 || b.adSpend > 0).map((b) => (
-        <section key={b.brand} className="card">
-          <h3>{b.brand}</h3>
-          <p>Sales {rs(b.sales)} · ad cost {rs(b.adSpend)} · ad cost as share of all sales {b.tacos === null ? "—" : `${Math.round(b.tacos * 100)}%`}</p>
-          {b.adSpend - b.adReturn.spend >= 1 ? <p className="section-note">Worked out on {rs(b.adReturn.spend)} of {rs(b.adSpend)} ad cost. The rest is for products with no cost entered.</p> : null}
-          <p><strong>{b.adReturn.ratio === null ? "Too little data to say if these ads pay back." : `Each ₹1 of ad cost brought back ₹${b.adReturn.ratio} of profit before ad cost. ${b.adReturn.ratio < 1 ? "The ads are losing money." : "The ads are paying back."}`}</strong></p>
-        </section>
-      ))}
-      <details>
-        <summary>Product by product ({budget.products.length})</summary>
-        {budget.products.map((p) => (
-          <p key={p.asin}><strong>{ACTION[p.action]}:</strong> {p.name} <span className="section-note">(ad cost {rs(p.adSpend)}, ad sales {rs(p.adSales)})</span></p>
+      {tab === "brand" ? (
+        <>
+        <h2>Brand health (last 30 days)</h2>
+        {health.map((b) => (
+          <section key={b.brandName} className="card">
+            <h3>{b.brandName}: {TRUST[b.trustLabel] ?? b.trustLabel}</h3>
+            <p>{b.unitsSold} units sold · {b.returnedUnits} returned · return rate {pct(b.returnRatePct)} · returns that hurt trust {pct(b.trustDefectRatePct)} · A+ pages {pct(b.aplusCoveragePct)}</p>
+            <details><summary>Not measured yet ({b.notMeasured.length})</summary><p>{b.notMeasured.join(", ")}</p></details>
+          </section>
         ))}
-      </details>
 
-      <h2>Ideas ({ideas.length})</h2>
-      <p className="section-note">Once a month, give every open idea a decision: Scale, Change or Stop.{due ? ` ${due} waiting for a decision now.` : ""}</p>
-      <NewIdea sellerId={sellerId} onSaved={reload} />
-      {ideas.map((idea) => <IdeaCard key={`${idea.id}-${idea.decidedOn}-${idea.dueDate}`} sellerId={sellerId} idea={idea} onSaved={reload} />)}
+          {section("brand")}
+        </>
+      ) : null}
+
+      {tab === "growth" ? (
+        <>
+        <h2>Ad money (last {budget.days} days)</h2>
+        <p className="section-note">Advice only. No budget or bid is changed from this page.</p>
+        {budget.brands.filter((b) => b.sales > 0 || b.adSpend > 0).map((b) => (
+          <section key={b.brand} className="card">
+            <h3>{b.brand}</h3>
+            <p>Sales {rs(b.sales)} · ad cost {rs(b.adSpend)} · ad cost as share of all sales {b.tacos === null ? "—" : `${Math.round(b.tacos * 100)}%`}</p>
+            {b.adSpend - b.adReturn.spend >= 1 ? <p className="section-note">Worked out on {rs(b.adReturn.spend)} of {rs(b.adSpend)} ad cost. The rest is for products with no cost entered.</p> : null}
+            <p><strong>{b.adReturn.ratio === null ? "Too little data to say if these ads pay back." : `Each ₹1 of ad cost brought back ₹${b.adReturn.ratio} of profit before ad cost. ${b.adReturn.ratio < 1 ? "The ads are losing money." : "The ads are paying back."}`}</strong></p>
+          </section>
+        ))}
+        <details>
+          <summary>Product by product ({budget.products.length})</summary>
+          {budget.products.map((p) => (
+            <p key={p.asin}><strong>{ACTION[p.action]}:</strong> {p.name} <span className="section-note">(ad cost {rs(p.adSpend)}, ad sales {rs(p.adSales)})</span></p>
+          ))}
+        </details>
+
+          <p><strong>{rs(losing)} of the last {budget.days} days' ad cost went to products where ads lose money. Cut there before adding money anywhere.</strong></p>
+          <p className="section-note">Market share and the “right” ad share of sales are not shown: they need category sales and price tests that the app does not have.</p>
+          {section("growth")}
+        </>
+      ) : null}
+
+      {tab === "ideas" ? (
+        <>
+        <h2>Ideas ({ideas.length})</h2>
+        <p className="section-note">Once a month, give every open idea a decision: Scale, Change or Stop.{due ? ` ${due} waiting for a decision now.` : ""}</p>
+        <NewIdea sellerId={sellerId} onSaved={reload} />
+        {ideas.map((idea) => <IdeaCard key={`${idea.id}-${idea.decidedOn}-${idea.dueDate}`} sellerId={sellerId} idea={idea} onSaved={reload} />)}
+        </>
+      ) : null}
+
+      {tab === "decisions" ? (
+        <>
+          <p><strong>{records.decisions.total} decisions logged.</strong>{records.decisions.asPlanned === null ? "" : ` ${Math.round(records.decisions.asPlanned * 100)}% done as planned.`}{records.decisions.reversed === null ? "" : ` ${Math.round(records.decisions.reversed * 100)}% reversed.`}</p>
+          {section("decisions")}
+        </>
+      ) : null}
+
+      {tab === "quality" ? (
+        <>
+          <h2>Checks the app runs itself</h2>
+          {insights.audit.failed.length ? <div className="warning-card"><strong>Listing text check is failing on: {insights.audit.failed.join("; ")}</strong></div>
+            : <p><strong>Listing text check: all {insights.audit.total} fixed examples pass.</strong></p>}
+          <p>{insights.forecast.wape === null ? "Sales forecast check: too few sales in the last 4 weeks to judge." : `A simple sales forecast was off by ${Math.round(insights.forecast.wape * 100)}% over the last 4 weeks. Keep extra stock while this is high.`}</p>
+          <p>{insights.drift.psi === null ? "Product mix check: too few sales to judge." : insights.drift.psi > 0.25 ? "Your product mix changed a lot in the last 30 days. Check which products rose or fell." : insights.drift.psi > 0.1 ? "Your product mix changed a little in the last 30 days." : "Your product mix is steady."}</p>
+          <p className="section-note">AI calls in the last 30 days: {insights.aiCalls}. Daily AI limit stays as set in AI Gateway.</p>
+          {section("quality")}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Overview({ data, records, insights }: { data: Data; records: Records; insights: Insights }) {
+  const { split, week } = insights;
+  const spend = data.budget.brands.reduce((a, b) => a + b.adSpend, 0);
+  const sales = data.budget.brands.reduce((a, b) => a + b.sales, 0);
+  const units = data.health.reduce((a, b) => a + b.unitsSold, 0);
+  const returned = data.health.reduce((a, b) => a + b.returnedUnits, 0);
+  const highRisks = records.records.filter((r) => r.kind === "RISK" && r.results[0]?.includes("High")).length;
+  const toCheck = records.records.filter((r) => r.due).length + data.ideas.filter((i) => i.due).length;
+  return (
+    <>
+      <h2>Scorecard (last 30 days)</h2>
+      <section className="card">
+        <p>Sales {rs(sales)} · units {units} · ad cost {rs(spend)}{sales > 0 ? ` (${Math.round((spend / sales) * 100)}% of sales)` : ""} · returned {returned}{units >= 20 ? ` (${Math.round((returned / units) * 100)}%)` : ""}</p>
+        <p>Open ideas {data.ideas.filter((i) => i.open).length} · high risks {highRisks} · waiting for your check {toCheck}</p>
+      </section>
+      <h2>Why sales moved</h2>
+      <section className="card">
+        <p>Orders {split.before.orders} → {split.now.orders} · order value {rs(split.before.sales)} → {rs(split.now.sales)} (30 days before → last 30 days)</p>
+        <p><strong>{split.driver === null ? "Too few orders to say why." : split.driver === "NUMBER_OF_ORDERS" ? "Mainly the number of orders changed: look at visits and being found." : "Mainly the value per order changed: look at price, packs and bundles."}</strong></p>
+        <p className="section-note">Compare with the same month last year before calling it a fall: festivals move every number.</p>
+      </section>
+      <h2>This week</h2>
+      <section className="card">
+        <p><strong>Tests running:</strong> {week.running.length ? week.running.join("; ") : "none"}</p>
+        <p><strong>Tests finished in 7 days:</strong> {week.ended.length ? week.ended.join("; ") : "none"}</p>
+        <p><strong>Record-only trial:</strong> {week.trialEntries} suggestions written, {week.agreed} agreed, {week.disagreed} not agreed.</p>
+      </section>
     </>
   );
 }
@@ -155,10 +249,16 @@ function IdeaCard({ sellerId, idea, onSaved }: { sellerId: string; idea: Idea; o
 
   return (
     <section className="card">
-      <h3>{idea.title} · score {idea.score} of 5</h3>
+      <h3>{idea.title} · score {idea.score} of 5 · stage: {STAGE[idea.stage]}</h3>
       {idea.detail ? <p>{idea.detail}</p> : null}
       <p><strong>{idea.decision ? `${DECIDED[idea.decision]} (decided ${idea.decidedOn})` : "No decision yet"}</strong> · owner {idea.owner} · budget {rs(idea.budget)}{idea.open ? ` · decide by ${idea.dueDate}` : ""}{idea.due ? " · due now" : ""}</p>
       {idea.unit ? <p>{idea.unit.breakEvenUnits === null ? `Each unit earns ${rs(idea.unit.perUnit)}. No break-even can be worked out.` : `Each unit earns ${rs(idea.unit.perUnit)}. Sell ${idea.unit.breakEvenUnits} units to get the money back${idea.unit.paybackMonths === null ? "" : `, about ${idea.unit.paybackMonths} months`}.`}</p> : null}
+      <details>
+        <summary>Pitch sheet</summary>
+        <p><strong>{idea.title}</strong>: {idea.detail || "No description yet."}</p>
+        <p>Owner: {idea.owner}. Next step: {STAGE[idea.stage]}. Asking for {rs(idea.ask)} (budget {rs(idea.budget)} plus 20% spare).</p>
+        <p>{idea.unit ? `Earns ${rs(idea.unit.perUnit)} a unit${idea.unit.breakEvenUnits === null ? "; no break-even." : `; pays back after ${idea.unit.breakEvenUnits} units.`}` : "Money check not filled in."}</p>
+      </details>
       {!open ? <button type="button" onClick={() => setOpen(true)}>{idea.open ? "Decide" : "Decide again"}</button> : (
         <>
           <Field label="Owner" value={owner} onChange={setOwner} />
