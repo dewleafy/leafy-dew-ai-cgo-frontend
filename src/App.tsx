@@ -1369,7 +1369,11 @@ function App() {
           {activePage === "Order Profit & Loss" && <OrderEconomicsPage navigate={navigate} />}
           {activePage === "Sales & Traffic" && <SalesTrafficPage />}
           {activePage === "Scorecard" && <ScorecardPage sellerId={SELLER_ID} />}
-          {activePage === "Next Steps" && <NextStepsPage sellerId={SELLER_ID} />}
+          {activePage === "Next Steps" && <NextStepsPage
+              sellerId={SELLER_ID}
+              renderText={(sku) => <ListingDraftPanel sku={sku} rewrite />}
+              renderPictures={(sku) => <ImagesPage forcedSku={sku} go={(page) => setTechnicalTab(page)} />}
+            />}
           {activePage === "Weekly Strategy" && <WeeklyStrategyPage />}
           {activePage === "Engine Coverage" && <EngineCoveragePage />}
           {activePage === "Playbooks" && <PlaybooksPage />}
@@ -11111,8 +11115,20 @@ function ItemHighlightsCheck({ actionId }: { actionId: string }) {
   );
 }
 
+// Results of the automatic checks on a draft. The last check is always the person reading it.
+function DraftChecks({ checks }: { checks?: ListingDraft["checks"] }) {
+  if (!checks) return null;
+  if (!checks.length) return <p className="img-okline">Automatic checks passed. Still read it: is every fact true for this product?</p>;
+  return (
+    <div className="soft-state">
+      <strong>{checks.some((c) => c.severity === "BLOCKER") ? "Do not approve this text:" : "Check before you approve:"}</strong>
+      <ul>{checks.map((c) => <li key={c.code}>{c.message}</li>)}</ul>
+    </div>
+  );
+}
+
 // Listing draft for one article, all in one place: generate, read, send to approval. Used by the Listings page.
-function ListingDraftPanel({ sku }: { sku: string }) {
+function ListingDraftPanel({ sku, rewrite = false }: { sku: string; rewrite?: boolean }) {
   const [rows, setRows] = useState<ListingDraft[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState("");
@@ -11126,7 +11142,11 @@ function ListingDraftPanel({ sku }: { sku: string }) {
   useEffect(() => { setRows(null); setMsg(""); void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [sku]);
   async function generate() {
     setBusy(true); setMsg("");
-    try { await postJson(`/api/listing-drafts/generate?sellerId=${SELLER_ID}`, { sku }); await load(); }
+    try {
+      const r = await postJson<{ draftsCreated?: number }>(`/api/listing-drafts/generate?sellerId=${SELLER_ID}`, { sku, rewrite });
+      await load();
+      if (rewrite && !r.draftsCreated) setMsg("No new draft was written. Drafts already waiting are shown below, or today's AI limit is used up.");
+    }
     catch (e) { setMsg(e instanceof Error ? `Could not write a draft: ${e.message}` : "Could not write a draft right now."); }
     setBusy(false);
   }
@@ -11139,7 +11159,7 @@ function ListingDraftPanel({ sku }: { sku: string }) {
   const label: Record<string, string> = { TITLE: "Title", ITEM_HIGHLIGHTS: "Item highlights", BULLETS: "Bullet points", DESCRIPTION: "Description", BACKEND_KEYWORDS: "Search keywords" };
   return (
     <div>
-      <p className="img-small">The AI writes a title, item highlights, bullets, description and keywords for this article. You read them here and send the good ones for approval. Nothing goes to Amazon.</p>
+      <p className="img-small">The AI writes a title, item highlights, bullets, description and keywords for this article. Each draft is checked and then waits for your approval. Nothing goes to Amazon from here.</p>
       <p><Button onClick={generate} disabled={busy}>{busy ? "Writing… (about 30 seconds)" : rows && rows.length ? "Write a new draft" : "Write listing draft"}</Button></p>
       {msg ? <div className="soft-state">{msg}</div> : null}
       {rows === null ? <p>Loading…</p> : rows.length === 0 ? <p>No draft for this article yet.</p> : (
@@ -11148,6 +11168,7 @@ function ListingDraftPanel({ sku }: { sku: string }) {
             <div key={d.id} className="draft-card">
               <div className="draft-head"><strong>{label[String(d.draftType)] ?? String(d.draftType)}</strong><StatusBadge value={d.status ?? "DRAFTED"} /></div>
               <TextDiffBlock current={d.currentValue} proposed={d.proposedValue} reason={d.reason} />
+              <DraftChecks checks={d.checks} />
               <p>{d.actionId ? <span className="img-badge good">Sent for approval</span> : <Button onClick={() => send(d.id)} disabled={sending === d.id}>{sending === d.id ? "Sending…" : "Send for approval"}</Button>}</p>
               {String(d.draftType) === "ITEM_HIGHLIGHTS" && d.actionId ? <ItemHighlightsCheck actionId={d.actionId} /> : null}
             </div>

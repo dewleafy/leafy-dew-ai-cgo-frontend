@@ -16,6 +16,7 @@ const TYPE_WORDS: Record<string, string> = { MAIN: "Main picture", LIFESTYLE: "I
 const lamp = (s: number) => (s >= 4 ? "good" : s >= 3 ? "mid" : "bad");
 const lampText = (s: number) => (s >= 4 ? "Good" : s >= 3 ? "Could be better" : "Fix this");
 const INR = 87;
+const SAMPLE_CHECKS = ["It is the same product, with nothing cut off", "Colours and material look like the real item", "Everything in the pack is what the buyer gets", "No text, logo or extra object was added"];
 
 function aiMessage(s: string): string {
   if (s === "OK") return "";
@@ -27,6 +28,8 @@ export function ImagesPage({ go, forcedSku, onCompetitors, refreshKey }: { go?: 
   const [comp, setComp] = useState<CReply | null>(null);
   const [cBusy, setCBusy] = useState(false);
   const [cMsg, setCMsg] = useState("");
+  // What the person has ticked on a sample before approving it.
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [samples, setSamples] = useState<Sample[]>([]);
   const [sBusy, setSBusy] = useState(false);
   const [sMsg, setSMsg] = useState("");
@@ -242,7 +245,15 @@ export function ImagesPage({ go, forcedSku, onCompetitors, refreshKey }: { go?: 
                   <h4>Sample{x.source_slot ? ` (from picture ${x.source_slot})` : ""}</h4>
                   <p>{x.note}</p>
                   <p><span className={`img-badge ${x.status === "APPROVED" ? "good" : x.status === "REJECTED" ? "bad" : "mid"}`}>{x.status === "APPROVED" ? "You approved this" : x.status === "REJECTED" ? "You rejected this" : "Waiting for your decision"}</span></p>
-                  {x.status === "PENDING" ? <p><button type="button" onClick={() => decide(x.id, "APPROVED")}>Approve</button>{" "}<button type="button" onClick={() => decide(x.id, "REJECTED")}>Reject</button></p> : null}
+                  {x.status === "PENDING" ? (
+                    <>
+                      <p className="img-small">Look at the sample and tick each one before approving:</p>
+                      {SAMPLE_CHECKS.map((check, n) => (
+                        <p key={check}><label><input type="checkbox" checked={!!ticks[`${x.id}-${n}`]} onChange={(e) => setTicks({ ...ticks, [`${x.id}-${n}`]: e.target.checked })} /> {check}</label></p>
+                      ))}
+                      <p><button type="button" disabled={!SAMPLE_CHECKS.every((_, n) => ticks[`${x.id}-${n}`])} onClick={() => decide(x.id, "APPROVED")}>Approve</button>{" "}<button type="button" onClick={() => decide(x.id, "REJECTED")}>Reject</button></p>
+                    </>
+                  ) : null}
                   {x.data_url ? <p><a href={x.data_url} download={`sample-main-${x.id.slice(0, 6)}.jpg`}>Download this sample</a></p> : null}
                   {x.status === "APPROVED" ? <p className="img-small">Approved is only a note for now. To use it, download it and upload it in Seller Central yourself. Live upload stays OFF.</p> : null}
                 </div>
