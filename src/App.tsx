@@ -3666,7 +3666,7 @@ function OrderEconomicsPage({ navigate }: { navigate: FounderNavigate }) {
       <div className="quick-status-strip g8-kpis">
         <FounderMetric label="Orders Considered" value={orderEconomics.loading ? "…" : cleanFounderText(summary?.ordersConsidered, "0")} />
         <FounderMetric label="Total Revenue" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalRevenue)} tone="green" />
-        <FounderMetric label="Total Ad Spend" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalAdSpend)} />
+        <FounderMetric label="Ad Spend inside Orders" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalAdSpend)} />
         <FounderMetric label="Profit from Orders" value={orderEconomics.loading ? "…" : formatMoney(summary?.totalEstimatedProfit)} />
         <FounderMetric label="Net Profit (all costs)" value={orderEconomics.loading ? "…" : formatMoney(summary?.netProfit ?? summary?.totalEstimatedProfit)} tone="gold" />
         <FounderMetric label="Loss-Making Orders" value={orderEconomics.loading ? "…" : cleanFounderText(summary?.lossOrderCount, "0")} />
