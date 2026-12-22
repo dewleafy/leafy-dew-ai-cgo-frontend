@@ -1,3 +1,4 @@
+import NextStepsPage from "./NextStepsPage";
 import ScorecardPage from "./ScorecardPage";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RulesCard } from "./RulesCard";
@@ -173,6 +174,7 @@ const technicalTabs = [
   "Order Profit & Loss",
   "Sales & Traffic",
   "Scorecard",
+  "Next Steps",
   "Weekly Strategy",
   "Engine Coverage",
   "Playbooks",
@@ -1153,6 +1155,7 @@ const advancedNavGroups: NavGroup[] = [
     { label: "Order Profit & Loss", page: "Order Profit & Loss", note: "Real per-order profit/loss, with real ad spend" },
     { label: "Weekly Strategy", page: "Weekly Strategy", note: "What to do with each product this week" },
     { label: "Playbooks", page: "Playbooks", note: "Ready-made fixes for low clicks, high ad cost, low sales, returns" },
+    { label: "Next Steps", page: "Next Steps", note: "What to change next, how long to test it and the pass mark" },
     { label: "Scorecard", page: "Scorecard", note: "Break-even, safe bid and what to do next for each product" },
     { label: "Sales & Traffic", page: "Sales & Traffic", note: "Visits, conversion and sales per product from Amazon" },
     { label: "Ad Dayparting", page: "Ad Dayparting", note: "Auto pause/resume Sponsored Products campaigns by hour" },
@@ -1366,6 +1369,7 @@ function App() {
           {activePage === "Order Profit & Loss" && <OrderEconomicsPage navigate={navigate} />}
           {activePage === "Sales & Traffic" && <SalesTrafficPage />}
           {activePage === "Scorecard" && <ScorecardPage sellerId={SELLER_ID} />}
+          {activePage === "Next Steps" && <NextStepsPage sellerId={SELLER_ID} />}
           {activePage === "Weekly Strategy" && <WeeklyStrategyPage />}
           {activePage === "Engine Coverage" && <EngineCoveragePage />}
           {activePage === "Playbooks" && <PlaybooksPage />}
