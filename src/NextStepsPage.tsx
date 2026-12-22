@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getJson } from "./api";
 
 /*
@@ -37,8 +37,15 @@ type Decisions = {
 const rupees = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
 // Changes that need a test, shown in full. The rest are short jobs.
 const isTest = (p: Proposal) => p.needed !== null;
+// Problems that better listing text or pictures can help with.
+const HELPED = ["NOT_SEEN", "NOT_CLICKED", "NOT_BOUGHT", "RETURNS"];
 
-export default function NextStepsPage({ sellerId }: { sellerId: string }) {
+export default function NextStepsPage({ sellerId, renderText, renderPictures }: {
+  sellerId: string;
+  renderText: (sku: string) => ReactNode;
+  renderPictures: (sku: string) => ReactNode;
+}) {
+  const [help, setHelp] = useState("");
   const [data, setData] = useState<Decisions | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -60,6 +67,16 @@ export default function NextStepsPage({ sellerId }: { sellerId: string }) {
       <p><strong>Pass mark:</strong> {p.passMark}</p>
       <p><strong>Cost:</strong> {p.cost}</p>
       {p.gainPerMonth ? <p><strong>Worth:</strong> {rupees(p.gainPerMonth)} a month if it works; {rupees(p.expectedValue ?? 0)} after allowing for the chance it does not</p> : null}
+      {p.sku && HELPED.includes(p.kind) ? (
+        <>
+          <p>
+            <button type="button" onClick={() => setHelp(help === `${p.asin}-${p.kind}-text` ? "" : `${p.asin}-${p.kind}-text`)}>Help with the text</button>{" "}
+            <button type="button" onClick={() => setHelp(help === `${p.asin}-${p.kind}-pictures` ? "" : `${p.asin}-${p.kind}-pictures`)}>Help with the pictures</button>
+          </p>
+          {help === `${p.asin}-${p.kind}-text` ? renderText(p.sku) : null}
+          {help === `${p.asin}-${p.kind}-pictures` ? renderPictures(p.sku) : null}
+        </>
+      ) : null}
       {p.formulas.length && data ? (
         <details>
           <summary>Formulas</summary>

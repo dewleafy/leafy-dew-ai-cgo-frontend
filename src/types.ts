@@ -1016,6 +1016,7 @@ export type ListingDraft = AnyRecord & {
   riskLevel?: string | null;
   status?: string | null;
   actionId?: string | null;
+  checks?: Array<{ code: string; severity: "BLOCKER" | "WARNING"; message: string }>;
   createdAt?: string | null;
 };
 
