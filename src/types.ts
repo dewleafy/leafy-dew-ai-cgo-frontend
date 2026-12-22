@@ -1294,6 +1294,7 @@ export type OrderEconomicsLine = {
   nonAdCostTotal: number | null;
   feeBreakdownPerUnit: OrderEconomicsFeeBreakdown | null;
   feeBreakdownTotal: OrderEconomicsFeeBreakdown | null;
+  actualBreakdown?: Array<{ label: string; amount: number }> | null;
   allocatedAdSpend: number;
   hasAdSpendDataForAsinDate: boolean;
   estimatedProfit: number | null;
@@ -1312,6 +1313,7 @@ export type OrderEconomicsOrderRow = {
   shipToPostalCode: string | null;
   shipToCountry: string | null;
   isCancelled: boolean;
+  profitBasis?: "ACTUAL" | "ESTIMATE" | "RETURN_IN_PROGRESS";
   lines: OrderEconomicsLine[];
   orderRevenue: number;
   orderNonAdCost: number | null;
@@ -1353,6 +1355,11 @@ export type OrderEconomicsSummary = {
   needsCostDataOrderCount: number;
   zeroConversionAdSpend: number;
   zeroConversionAsinDateCount: number;
+  unallocatedAdSpend?: number;
+  cancellationCharges?: number;
+  netProfit?: number;
+  actualOrderCount?: number;
+  estimatedOrderCount?: number;
 };
 
 export type OrderEconomicsResponse = {
