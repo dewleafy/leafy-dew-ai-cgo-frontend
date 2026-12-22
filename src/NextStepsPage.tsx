@@ -88,7 +88,7 @@ export default function NextStepsPage({ sellerId }: { sellerId: string }) {
           {data.cancel.level === "AT_RISK" ? (
             <div className="warning-card">
               <strong>Fix your account first</strong>
-              <p>{data.cancel.cancelled} of {data.cancel.orders} orders in {data.cancel.days} days were cancelled ({data.cancel.ratePercent}%; Amazon wants under {data.cancel.targetPercent}%). Hold the tests below until this is under control. Late dispatch is not read by this app: check it in Seller Central.</p>
+              <p>{data.cancel.cancelled} of {data.cancel.orders} orders in {data.cancel.days} days were cancelled ({data.cancel.ratePercent}%). Amazon allows under {data.cancel.targetPercent}% for cancellations made by the seller; this count includes buyer cancellations, so check the real figure in Seller Central. Late dispatch is not read by this app: check it in Seller Central.</p>
             </div>
           ) : null}
           {data.stale ? (
