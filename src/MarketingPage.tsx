@@ -62,7 +62,8 @@ export default function MarketingPage({ sellerId }: { sellerId: string }) {
         <section key={b.brand} className="card">
           <h3>{b.brand}</h3>
           <p>Sales {rs(b.sales)} · ad cost {rs(b.adSpend)} · ad cost as share of all sales {b.tacos === null ? "—" : `${Math.round(b.tacos * 100)}%`}</p>
-          <p><strong>{b.adReturn.ratio === null ? "Ad return cannot be worked out yet." : `Each ₹1 of ad cost brought back ₹${b.adReturn.ratio} of profit before ad cost. ${b.adReturn.ratio < 1 ? "The ads are losing money." : "The ads are paying back."}`}</strong></p>
+          {b.adSpend - b.adReturn.spend >= 1 ? <p className="section-note">Worked out on {rs(b.adReturn.spend)} of {rs(b.adSpend)} ad cost. The rest is for products with no cost entered.</p> : null}
+          <p><strong>{b.adReturn.ratio === null ? "Too little data to say if these ads pay back." : `Each ₹1 of ad cost brought back ₹${b.adReturn.ratio} of profit before ad cost. ${b.adReturn.ratio < 1 ? "The ads are losing money." : "The ads are paying back."}`}</strong></p>
         </section>
       ))}
       <details>
