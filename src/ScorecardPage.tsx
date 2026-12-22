@@ -118,11 +118,13 @@ export default function ScorecardPage({ sellerId }: { sellerId: string }) {
             <p>Needs attention: {s.adsLosing} with ads losing money, {s.notBuying} with visitors not buying, {s.needsCost} with cost missing.</p>
           </div>
           {data.products.length === 0 ? <p className="section-note">No visits or ads in this period.</p> : null}
-          {data.products.map((p) => (
+          {data.products.map((p, index) => (
             <section key={p.asin} className="card">
               <h3>{p.productName ?? p.sku ?? p.asin}</h3>
               <p className="section-note">{p.sku ? `${p.sku} · ` : ""}{p.asin}</p>
               <p><strong>{VERDICT_TEXT[p.verdict]}.</strong> {p.nextStep}</p>
+              <details open={index < 3}>
+              <summary>Show the numbers, formulas and sources</summary>
               <div className="table-wrap">
                 <table>
                   <thead><tr><th>Measure</th><th>Value</th><th>Based on</th><th>Formula</th></tr></thead>
@@ -138,6 +140,7 @@ export default function ScorecardPage({ sellerId }: { sellerId: string }) {
                   </tbody>
                 </table>
               </div>
+              </details>
             </section>
           ))}
         </>
