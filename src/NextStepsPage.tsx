@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getJson } from "./api";
+import LoopPanel, { StartTest } from "./LoopPanel";
 
 /*
   Next Steps (read only). One change per product: the problem, how long to test and what counts as a pass.
@@ -46,6 +47,7 @@ export default function NextStepsPage({ sellerId, renderText, renderPictures }: 
   renderPictures: (sku: string) => ReactNode;
 }) {
   const [help, setHelp] = useState("");
+  const [started, setStarted] = useState(0);
   const [data, setData] = useState<Decisions | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -77,6 +79,7 @@ export default function NextStepsPage({ sellerId, renderText, renderPictures }: 
           {help === `${p.asin}-${p.kind}-pictures` ? renderPictures(p.sku) : null}
         </>
       ) : null}
+      {p.needed ? <StartTest sellerId={sellerId} asin={p.asin} kind={p.kind} onStarted={() => setStarted((n) => n + 1)} /> : null}
       {p.formulas.length && data ? (
         <details>
           <summary>Formulas</summary>
@@ -122,6 +125,7 @@ export default function NextStepsPage({ sellerId, renderText, renderPictures }: 
               {jobs.map(card)}
             </details>
           ) : null}
+          <LoopPanel sellerId={sellerId} refreshKey={started} />
           <p className="section-note">
             {data.noChange} products: no change now, or too few to judge. Limits used (our starting assumptions, not Amazon rules): click rate under {a.lowClickRate * 100}% after {a.minImpressions} views; sales rate under {a.lowSalesRate * 100}%; test target at least double, and {a.targetSalesRate * 100}% for sales; stock under {a.stockDaysNeeded} days; returns over {a.returnRate * 100}%; chance of success {a.chanceOfSuccess * 100}% until tests have results.
           </p>
