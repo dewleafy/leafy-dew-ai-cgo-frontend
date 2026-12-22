@@ -134,7 +134,9 @@ export default function ScorecardPage({ sellerId }: { sellerId: string }) {
                         <td>{row.label}</td>
                         <td><strong>{row.value}</strong>{row.note ? <><br /><small>{row.note}</small></> : null}</td>
                         <td>{row.from}</td>
-                        <td><small>{data.formulas[row.id]?.formula}{row.note.startsWith("likely") && row.id === "F1" ? ` Range: ${data.formulas.F2.formula}` : ""}</small></td>
+                        <td><small>{row.label === "Profit per unit before ads"
+                          ? "Amazon payout with taxes adjusted - product cost - packaging (ads not taken off)"
+                          : data.formulas[row.id]?.formula}{row.note.startsWith("likely") && row.id === "F1" ? ` Range: ${data.formulas.F2.formula}` : ""}</small></td>
                       </tr>
                     ))}
                   </tbody>
