@@ -1,5 +1,6 @@
 import NextStepsPage from "./NextStepsPage";
 import ScorecardPage from "./ScorecardPage";
+import MarketingPage from "./MarketingPage";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RulesCard } from "./RulesCard";
 import { RecoveryCard } from "./RecoveryCard";
@@ -174,6 +175,7 @@ const technicalTabs = [
   "Order Profit & Loss",
   "Sales & Traffic",
   "Scorecard",
+  "Marketing",
   "Next Steps",
   "Weekly Strategy",
   "Engine Coverage",
@@ -1136,6 +1138,7 @@ const essentialNavItems: NavItem[] = [
   { label: "Listings", page: "Listings", note: "One place for a product: health, competitors, pictures and text drafts" },
   { label: "Sales & Ads", page: "Sales & Ads", note: "Real sales and ad performance" },
   { label: "Money", page: "Money", note: "Real profit from Amazon's settlement and your product costs" },
+  { label: "Marketing", page: "Marketing", note: "Brand health, ad money and ideas" },
   { label: "Social Media", page: "Social Media", note: "Social media agent crew: plan, create, approve, post, learn" },
   { label: "AI Actions", page: "AI Actions" },
   { label: "Reports", page: "Reports" }
@@ -1369,6 +1372,7 @@ function App() {
           {activePage === "Order Profit & Loss" && <OrderEconomicsPage navigate={navigate} />}
           {activePage === "Sales & Traffic" && <SalesTrafficPage />}
           {activePage === "Scorecard" && <ScorecardPage sellerId={SELLER_ID} />}
+          {activePage === "Marketing" && <MarketingPage sellerId={SELLER_ID} />}
           {activePage === "Next Steps" && <NextStepsPage
               sellerId={SELLER_ID}
               renderText={(sku) => <ListingDraftPanel sku={sku} rewrite />}
