@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "./api";
+import AutoBids from "./AutoBids";
 
 /*
   Close the loop. Changes you made, their automatic result, and the two-week record-only trial.
@@ -56,7 +57,7 @@ export default function LoopPanel({ sellerId, refreshKey }: { sellerId: string; 
 
       <h2>Record-only trial: {trial.finished ? "finished" : `day ${trial.day} of ${trial.days}`}</h2>
       <p className="section-note">
-        Since {trial.startDate} the app writes down what it would suggest and does nothing. Mark each one. No automatic action is built or switched on; that needs your review after the trial and your go-ahead.
+        Since {trial.startDate} the app writes down what it would suggest and does nothing. Mark each one. The one automatic step is below. It stays locked until the trial ends and you review it.
       </p>
       <details>
         <summary>What it would have done ({trial.entries.length})</summary>
@@ -70,6 +71,8 @@ export default function LoopPanel({ sellerId, refreshKey }: { sellerId: string; 
           </section>
         ))}
       </details>
+
+      <AutoBids sellerId={sellerId} />
     </>
   );
 }
