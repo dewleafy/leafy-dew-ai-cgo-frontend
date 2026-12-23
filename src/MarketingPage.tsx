@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "./api";
+import AmazonData from "./AmazonData";
 import RecordSection, { type Kind, type Rec } from "./MarketingRecords";
 
 /*
@@ -90,6 +91,7 @@ export default function MarketingPage({ sellerId }: { sellerId: string }) {
 
       {tab === "growth" ? (
         <>
+          <AmazonData sellerId={sellerId} />
         <h2>Ad money (last {budget.days} days)</h2>
         <p className="section-note">Advice only. No budget or bid is changed from this page.</p>
         {budget.brands.filter((b) => b.sales > 0 || b.adSpend > 0).map((b) => (
