@@ -1,4 +1,6 @@
 import PickupCard from "./PickupCard";
+import WeekList from "./WeekList";
+import LoopPanel from "./LoopPanel";
 import NextStepsPage from "./NextStepsPage";
 import ScorecardPage from "./ScorecardPage";
 import MarketingPage from "./MarketingPage";
@@ -207,7 +209,7 @@ const founderTabs = ["Today", "Products", "AI Actions", "Growth Engine", "Brand 
 type Tab = (typeof technicalTabs)[number];
 type FounderTab = (typeof founderTabs)[number];
 type LegacyFounderPage = "Approvals" | "Growth" | "Brand" | "More";
-type AppPage = FounderTab | LegacyFounderPage | Tab | "Product Detail" | "Advanced Admin";
+type AppPage = FounderTab | LegacyFounderPage | Tab | "Product Detail" | "Advanced Admin" | "Results";
 type LoadState<T> = { data: T | null; loading: boolean; error: string | null };
 type ProductPassportSection = "READINESS" | "COST_COMPLETION";
 
@@ -1131,21 +1133,21 @@ type NavGroup = { title: string; items: NavItem[] };
 // sidebar isn't 35 items deep by default. Nothing was removed or merged; every page below still
 // exists and works exactly as before, this only changes how much of the menu shows up front.
 const essentialNavItems: NavItem[] = [
-  { label: "Today", page: "Today" },
-  { label: "Articles", page: "Products" },
-  // 2026-12-10: Competitor Benchmark Tool, Listing Drafts, Content and Images were folded into "Listings"
-  // (per article) and Approval Center + All Drafts moved under "Articles". Those old pages still exist in code
-  // so in-app links keep working, but they are no longer in the menu.
-  { label: "Listings", page: "Listings", note: "One place for a product: health, competitors, pictures and text drafts" },
-  { label: "Sales & Ads", page: "Sales & Ads", note: "Real sales and ad performance" },
+  { label: "Today", page: "Today", note: "Your one list of things to decide" },
+  { label: "Products", page: "Listings", note: "One place for a product: health, competitors, pictures and text drafts" },
   { label: "Money", page: "Money", note: "Real profit from Amazon's settlement and your product costs" },
-  { label: "Marketing", page: "Marketing", note: "Brand health, ad money and ideas" },
-  { label: "Social Media", page: "Social Media", note: "Social media agent crew: plan, create, approve, post, learn" },
-  { label: "AI Actions", page: "AI Actions" },
-  { label: "Reports", page: "Reports" }
+  { label: "Results", page: "Results", note: "What was changed and whether it helped" }
 ];
 
 const advancedNavGroups: NavGroup[] = [
+  { title: "Everyday", items: [
+    { label: "Sales & Ads", page: "Sales & Ads" },
+    { label: "Marketing", page: "Marketing" },
+    { label: "Social Media", page: "Social Media" },
+    { label: "Articles", page: "Products" },
+    { label: "AI Actions", page: "AI Actions", note: "The older list of suggestions" },
+    { label: "Reports", page: "Reports" }
+  ] },
   { title: "Catalog & Listings", items: [
     { label: "Product Passport", page: "Product Passport", note: "Product truth and cost queue" },
     { label: "Listing Readiness", page: "Listing Readiness", note: "Score, gaps, next action" },
@@ -1236,7 +1238,7 @@ function TopNav({ activePage, onNavigate }: { activePage: AppPage; onNavigate: F
           onClick={() => setMoreOpen((o) => !o)}
           aria-expanded={moreOpen}
         >
-          More tools ▾
+          More ▾
         </button>
         {moreOpen && megaPosition ? (
           <div className="g8-mega" style={{ top: megaPosition.top, left: megaPosition.left }}>
@@ -1357,7 +1359,8 @@ function App() {
       contentRef={mainContentRef}
     >
       <ErrorBoundary resetKey={activePage} label={activePage}>
-          {activePage === "Today" && <><PickupCard sellerId={SELLER_ID} /><TodayDashboard navigate={navigate} /></>}
+          {activePage === "Today" && <><PickupCard sellerId={SELLER_ID} /><WeekList sellerId={SELLER_ID} /><details><summary>More numbers</summary><TodayDashboard navigate={navigate} /></details></>}
+          {activePage === "Results" && <div className="page founder-page"><h1>Results</h1><p className="section-note">What was changed, and whether it helped.</p><LoopPanel sellerId={SELLER_ID} refreshKey={0} /></div>}
           {activePage === "Products" && <ProductsPage navigate={navigate} />}
           {activePage === "Product Detail" && <ProductDetailPage product={selectedProduct} navigate={navigate} />}
           {activePage === "AI Actions" && <FounderApprovalsPage navigate={navigate} />}
