@@ -1,3 +1,4 @@
+import PickupCard from "./PickupCard";
 import NextStepsPage from "./NextStepsPage";
 import ScorecardPage from "./ScorecardPage";
 import MarketingPage from "./MarketingPage";
@@ -1356,7 +1357,7 @@ function App() {
       contentRef={mainContentRef}
     >
       <ErrorBoundary resetKey={activePage} label={activePage}>
-          {activePage === "Today" && <TodayDashboard navigate={navigate} />}
+          {activePage === "Today" && <><PickupCard sellerId={SELLER_ID} /><TodayDashboard navigate={navigate} /></>}
           {activePage === "Products" && <ProductsPage navigate={navigate} />}
           {activePage === "Product Detail" && <ProductDetailPage product={selectedProduct} navigate={navigate} />}
           {activePage === "AI Actions" && <FounderApprovalsPage navigate={navigate} />}
