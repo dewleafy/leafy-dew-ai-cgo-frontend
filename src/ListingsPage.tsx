@@ -2,6 +2,7 @@ import "./money.css";
 import { useEffect, useState, type ReactNode } from "react";
 import { getJson } from "./api";
 import { ImagesPage } from "./ImagesPage";
+import SearchWords from "./SearchWords";
 
 type Product = { sku: string; name: string; pictures: number; checked: boolean };
 type Health = { completeness: number | null; errors: number | null; pictures: number | null; stock: number | null; price: number | null; inRecovery: boolean };
@@ -84,6 +85,7 @@ export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompet
           </section>
           <div className="step-head outside"><span className="step-num">2</span><div><h3>Pictures</h3><p className="img-small">What is good, what to change, and a clean sample main picture.</p></div></div>
           <ImagesPage forcedSku={sku} refreshKey={compVersion} />
+          <SearchWords key={sku} sku={sku} />
           <section className="card step-card">
             <div className="step-head"><span className="step-num">3</span><div><h3>Listing draft</h3><p className="img-small">Title, bullets and description written for this article.</p></div></div>
             <div key={sku}>{renderDrafts(sku)}</div>
