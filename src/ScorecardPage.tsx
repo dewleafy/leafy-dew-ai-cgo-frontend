@@ -32,6 +32,8 @@ type Product = {
   breakEvenAcos: number | null;
   breakEvenRoas: number | null;
   safeBid: { bid: number; low: number; high: number } | null;
+  adLimit: number | null;
+  adStage: "SELLING" | "NEW" | null;
   paidPerClick: number | null;
   verdict: "NEEDS_COST" | "LOSES_BEFORE_ADS" | "ADS_LOSING" | "NOT_BUYING" | "TOO_FEW" | "OK";
   nextStep: string;
@@ -71,6 +73,7 @@ function rows(p: Product, data: Scorecard) {
     { label: "Ad cost vs ad sales (ACoS)", value: percent(p.acos), note: p.roas === null ? "No ad sales" : `ROAS ${p.roas.toFixed(2)}`, from: `Amazon Ads: ${rupees(p.adSpend)} spent, ${rupees(p.adSales)} sales, ${p.adOrders} orders`, id: "F6" },
     { label: "Ad cost vs all sales (TACoS)", value: percent(p.tacos), note: "", from: `${rupees(p.adSpend)} spent, ${rupees(p.allSales)} total sales`, id: "F6" },
     { label: "Break-even ACoS", value: percent(p.breakEvenAcos), note: p.breakEvenRoas === null ? "" : `ROAS must be above ${p.breakEvenRoas}`, from: basis, id: "F5" },
+    { label: "Most to spend on ads for one order", value: p.adLimit === null ? "Cost not known" : rupees(p.adLimit), note: p.adStage === "SELLING" ? (p.adLimit === 0 ? "Too little profit to pay for ads: check price and costs" : "Keeps at least your product cost") : p.adStage === "NEW" ? "Not selling yet: up to 20% of price" : "", from: "Your margin rule. Selling means 5 or more orders in 14 days", id: "F3" },
     { label: "Safe bid per click", value: p.safeBid ? rupees(p.safeBid.bid) : "Too few to judge", note: p.safeBid ? `likely ${rupees(p.safeBid.low)} to ${rupees(p.safeBid.high)}; you pay ${rupees(p.paidPerClick)}` : "", from: `${p.adOrders} ad orders from ${p.clicks} clicks (needs ${data.limits.clicks} clicks)`, id: "BID" }
   ];
 }
