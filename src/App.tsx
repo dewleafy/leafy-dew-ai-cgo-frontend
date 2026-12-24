@@ -1,4 +1,5 @@
 import PickupCard from "./PickupCard";
+import AdCare from "./AdCare";
 import WeekList from "./WeekList";
 import LoopPanel from "./LoopPanel";
 import NextStepsPage from "./NextStepsPage";
@@ -1359,7 +1360,7 @@ function App() {
       contentRef={mainContentRef}
     >
       <ErrorBoundary resetKey={activePage} label={activePage}>
-          {activePage === "Today" && <><PickupCard sellerId={SELLER_ID} /><WeekList sellerId={SELLER_ID} /><details><summary>More numbers</summary><TodayDashboard navigate={navigate} /></details></>}
+          {activePage === "Today" && <><PickupCard sellerId={SELLER_ID} /><WeekList sellerId={SELLER_ID} /><AdCare sellerId={SELLER_ID} /><details><summary>More numbers</summary><TodayDashboard navigate={navigate} /></details></>}
           {activePage === "Results" && <div className="page founder-page"><h1>Results</h1><p className="section-note">What was changed, and whether it helped.</p><LoopPanel sellerId={SELLER_ID} refreshKey={0} /></div>}
           {activePage === "Products" && <ProductsPage navigate={navigate} />}
           {activePage === "Product Detail" && <ProductDetailPage product={selectedProduct} navigate={navigate} />}
