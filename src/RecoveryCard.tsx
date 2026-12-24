@@ -61,7 +61,7 @@ export function RecoveryCard() {
     {runningBlock}
     <section className="card" aria-label="Products not selling">
       <h3>Products not selling ({d.plans.length})</h3>
-      <p className="mn-note">For each one: what we found, the plan, and when to check. Checks are on day 2 and day 4, not after a week. Suggestions only; nothing changes on Amazon.</p>
+      <p className="mn-note">For each one: what we found, the plan, and when to check. A fall in views or visits over 3 days is caught early. Checks are on day 2 and day 4. Suggestions only; nothing changes on Amazon.</p>
       {d.plans.slice(0, 8).map((p) => {
         const isOpen = open === p.sku;
         return (
