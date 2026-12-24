@@ -3,7 +3,7 @@ import { getJson, postJson } from "./api";
 
 /* Automatic ad care: one switch. It only reduces ad spend, and every change can be undone. */
 
-type Change = { id: string; status: string; date: string; label: string; evidence: string; problem: string };
+type Change = { id: string; status: string; date: string; label: string; evidence: string; problem: string; followUp?: string };
 type Planned = { key: string; label: string; evidence: string };
 type Data = { on: boolean; perDay: number; preview: Planned[] | null; problem: string; changes: Change[] };
 const STATUS: Record<string, string> = { CHANGED: "done", UNDONE: "undone", FAILED: "Amazon refused", SENDING: "not confirmed, check the Ads console", STOPPED: "stopped, switch was off" };
@@ -55,7 +55,7 @@ export default function AdCare({ sellerId }: { sellerId: string }) {
           <h4>What it has done</h4>
           <ul className="content-list">
             {data.changes.map((c) => (
-              <li key={c.id}>{c.date} · {c.label} · {STATUS[c.status] ?? c.status.toLowerCase()} <small>({c.evidence})</small>{" "}
+              <li key={c.id}>{c.date} · {c.label} · {STATUS[c.status] ?? c.status.toLowerCase()} <small>({c.evidence})</small>{c.followUp ? <small> {c.followUp}</small> : null}{" "}
                 {c.status === "CHANGED" ? <button type="button" disabled={Boolean(busy)} onClick={() => void act("undo", () => postJson(`/api/loop/adcare/${c.id}/undo?sellerId=${sellerId}`, {}))}>Undo</button> : null}
               </li>
             ))}
