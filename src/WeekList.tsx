@@ -88,7 +88,7 @@ export default function WeekList({ sellerId }: { sellerId: string }) {
   return (
     <>
       <h2>This week: {open.length ? `${open.length} to decide` : "nothing left to decide"}</h2>
-      <p className="section-note">Next list: {when(data.nextReview)}. Changes being measured: {data.testsRunning}. Worked: {data.worked}. Did not work: {data.failed}.{data.liveListings ? "" : " Listing Content Live Execution is OFF, so you make listing changes yourself."}</p>
+      <p className="section-note">Next list: {when(data.nextReview)}. Slow products can be added on any day, at most 3 at a time. Changes being measured: {data.testsRunning}. Worked: {data.worked}. Did not work: {data.failed}.{data.liveListings ? "" : " Listing Content Live Execution is OFF, so you make listing changes yourself."}</p>
       {error ? <div className="warning-card"><strong>{error}</strong></div> : null}
       <WeeklyWriting sellerId={sellerId} />
       {open.map((item) => <Card key={item.key} item={item} onAct={(action, previous) => act(item.key, action, previous)} />)}
