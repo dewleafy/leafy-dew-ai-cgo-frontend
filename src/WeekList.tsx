@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "./api";
+import AutoMode from "./AutoMode";
 
 /* The one approval list: at most five items, renewed every Sunday at 6 pm. */
 
@@ -90,6 +91,7 @@ export default function WeekList({ sellerId }: { sellerId: string }) {
       <h2>This week: {open.length ? `${open.length} to decide` : "nothing left to decide"}</h2>
       <p className="section-note">Next list: {when(data.nextReview)}. Slow products can be added on any day, at most 3 at a time. Changes being measured: {data.testsRunning}. Worked: {data.worked}. Did not work: {data.failed}.{data.liveListings ? "" : " Listing Content Live Execution is OFF, so you make listing changes yourself."}</p>
       {error ? <div className="warning-card"><strong>{error}</strong></div> : null}
+      <AutoMode sellerId={sellerId} />
       <WeeklyWriting sellerId={sellerId} />
       {open.map((item) => <Card key={item.key} item={item} onAct={(action, previous) => act(item.key, action, previous)} />)}
       {done.length ? <details><summary>Finished this week ({done.length})</summary>{done.map((i) => <p key={i.key}>{i.status === "DONE" ? "Done" : "Skipped"}: {i.title}. {i.note}</p>)}</details> : null}
