@@ -20,7 +20,7 @@ export default function AutoMode({ sellerId }: { sellerId: string }) {
     postJson<{ data: Data }>(path, body).then((r) => setData(r.data)).catch((error) => setNote(error instanceof Error ? error.message : "That did not work. Please try again.")).finally(() => setBusy(false));
   };
   const turnOn = () => {
-    if (!window.confirm("Turn on automatic mode?\n\nThe app will, by itself:\n- send new titles and bullet points to your live Amazon listings, without you reading them first (one product first, then at most 2 a day)\n- send main pictures you have approved in Images\n- approve planned social posts\n- block wasted searches, pause ads that sell nothing and lower losing bids\n\nIt never raises a budget or bid, starts an ad or changes a price. Writing new titles uses paid AI.")) return;
+    if (!window.confirm("Turn on automatic mode?\n\nThe app will, by itself:\n- send new titles and bullet points to your live Amazon listings, without you reading them first (one product first, then at most 2 a day)\n- send main pictures you have approved in Images\n- approve planned social posts\n- block wasted searches, pause ads that sell nothing and lower losing bids\n\nStop everything also switches off title writing and automatic social posting.\n\nIt never raises a budget or bid, starts an ad or changes a price. Writing new titles uses paid AI.")) return;
     send(url, { switchedOn: true });
   };
 
@@ -29,7 +29,7 @@ export default function AutoMode({ sellerId }: { sellerId: string }) {
   return (
     <section className="card">
       <h3>Automatic mode: {data.on ? "ON" : "OFF"}</h3>
-      <p className="section-note">{data.on ? "The app does the safe items by itself. Starting an ad and raising spend still wait for you." : "Every item waits for your approval."}</p>
+      <p className="section-note">{data.on ? "The app does the safe items by itself. Starting an ad and raising spend still wait for you." : "Weekly items wait for your approval. Automatic ad care has its own switch below."}</p>
       <p>
         {data.on ? null : <button type="button" disabled={busy} onClick={turnOn}>Turn on automatic mode</button>}{" "}
         <button type="button" disabled={busy} onClick={() => send(url, { switchedOn: false })}>Stop everything</button>
