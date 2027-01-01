@@ -155,7 +155,7 @@ export function MoneyPage() {
         <>
           <div className="mn-kpis">
             <div className="mn-kpi"><span>Sales</span><strong>{fmt(t.revenue)}</strong><em>after discounts and refunds, before GST</em></div>
-            <div className="mn-kpi"><span>Amazon fees</span><strong>{fmt(t.amazonFees)}</strong><em>closing, shipping, refunds, GST on fees</em></div>
+            <div className="mn-kpi"><span>Amazon fees</span><strong>{fmt(t.amazonFees)}</strong><em>closing, shipping, refunds, without GST</em></div>
             <div className="mn-kpi"><span>Product + packaging</span><strong>{fmt(t.productAndPackagingCost)}</strong><em>from the costs you entered</em></div>
             <div className="mn-kpi"><span>Profit before ads</span><strong className={tone(t.profitBeforeAds)}>{fmt(t.profitBeforeAds)}</strong><em>{t.revenue > 0 ? `${((t.profitBeforeAds / t.revenue) * 100).toFixed(1)}% of sales` : "no sales in this window"}</em></div>
             <div className="mn-kpi"><span>Ad spend</span><strong>{fmt(t.adSpend)}</strong><em>{brand === "BOTH" ? "whole account, on the day it was spent" : "ads Amazon tags to this brand's products"}</em></div>

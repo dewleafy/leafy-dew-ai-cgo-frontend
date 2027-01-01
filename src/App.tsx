@@ -3229,7 +3229,6 @@ function feeBreakdownRows(breakdown: OrderEconomicsFeeBreakdown | null): Array<[
     ["Shipping fee", breakdown.shippingFee],
     ["Pick & pack fee", breakdown.pickAndPackFee],
     ["Storage fee", breakdown.storageFee],
-    ["GST on Amazon fees", breakdown.gstOnAmazonFees],
     ["Return reserve", breakdown.returnReservePerUnit]
   ];
 }
