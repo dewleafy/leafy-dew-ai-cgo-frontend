@@ -1,5 +1,6 @@
 import "./money.css";
 import { useEffect, useRef, useState } from "react";
+import { OwnerPicturePanel } from "./OwnerPicturePanel";
 import { getJson, postJson, competitorBenchmarkApi } from "./api";
 
 type Ex = { width: number; height: number; whiteBorderPct: number; productFillPct: number; meanBrightness: number; sharpness: number; notes: string[] };
@@ -183,6 +184,7 @@ export function ImagesPage({ go, forcedSku, onCompetitors, refreshKey }: { go?: 
         <button type="button" onClick={run} disabled={busy || !sku}>{busy ? "Checking… (about 1 minute)" : audit ? "Check again" : "Check images"}</button>
         {err ? <p className="img-err">{err}</p> : null}
       </section>
+      <OwnerPicturePanel sku={sku} />
 
       {loading ? <p>Loading…</p> : !audit ? (sku ? <section className="card"><p>No check yet for this product. Press “Check images”.</p></section> : null) : (
         <>
