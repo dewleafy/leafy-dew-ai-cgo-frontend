@@ -2,6 +2,7 @@ import "./money.css";
 import { useEffect, useState, type ReactNode } from "react";
 import { getJson } from "./api";
 import { ImagesPage } from "./ImagesPage";
+import { PriceApprovalPanel } from "./PriceApprovalPanel";
 import SearchWords from "./SearchWords";
 
 type Product = { sku: string; name: string; pictures: number; checked: boolean };
@@ -43,8 +44,9 @@ export function ListingsPage({ renderCompetitors, renderDrafts }: { renderCompet
     <div className="page">
       <header className="page-header">
         <h2>Listings</h2>
-        <p>Everything about one product's listing in one place: health, competitors, pictures and text. Nothing here changes Amazon.</p>
+        <p>Everything about one product's listing in one place: health, competitors, pictures and text. Pictures and text are only sent to Amazon when you approve them; price changes need your approval too.</p>
       </header>
+      {sku ? <PriceApprovalPanel sku={sku} /> : null}
       <section className="card">
         <div className="listing-pick">
           <label className="img-pick">Article ({shown.length} of {products.length}){" "}
